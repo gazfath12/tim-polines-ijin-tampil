@@ -1,5 +1,5 @@
-const SHELL_CACHE = "phandu-shell-v1";
-const DATA_CACHE = "phandu-data-v1";
+const SHELL_CACHE = "phandu-shell-v2";
+const DATA_CACHE = "phandu-data-v2";
 const PRECACHE_URLS = [
   "/",
   "/home",
@@ -71,8 +71,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // CacheFirst / StaleWhileRevalidate untuk shell & aset lokal
+  // NetworkFirst untuk navigasi HTML & bundle lokal agar update UI selalu tampil segar saat online
   if (url.origin === self.location.origin) {
+    if (request.mode === "navigate" || url.pathname.startsWith("/_next/")) {
+      event.respondWith(
+        fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => caches.match(request)),
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(request).then((cached) => {
         const networkFetch = fetch(request)

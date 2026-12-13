@@ -15,6 +15,8 @@ pembuat/sumber dan lisensinya. Aset harus buatan tim atau berlisensi open/jelas.
 | Suara TTS Bahasa Indonesia | Web Speech API (`id-ID`) | Bawaan browser | Wajib sinkron dengan Bubble Chat |
 | Ikon PWA 192/512 + maskable | Tim | Milik tim / lisensi proyek | Dilarang memakai logo PVMBG/Badan Geologi/ESDM |
 | Peta Satelit Hybrid Tiles | Esri World Imagery + Reference | Ketentuan Esri + atribusi | Fallback cached tiles ringan saat offline |
+| `apps/web/public/images/phandu-mascot.png` | Tim (Stitch/Kilo asset) | Milik tim / lisensi proyek | Maskot gunung api Kilo berhelm keselamatan |
+| `apps/web/public/images/status-*.png` | Tim (Stitch export) | Milik tim / lisensi proyek | 5 ikon status bencana (`tsunami`, `awas`, `siaga-naik`, `gempa`, `siaga-turun`) |
 
 ## Aturan
 
