@@ -107,6 +107,43 @@ async function getPreviousLevel(
   return levelNameToNumber(data?.current_level as string | undefined);
 }
 
+export interface VolcanoCoordinates {
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export function resolveVolcanoCoordinates(
+  item: VolcanoStatusItem,
+  reference: VolcanoCoordinates | null,
+): VolcanoCoordinates {
+  return {
+    latitude: toNumber(item.ga_lat_gapi) ?? reference?.latitude ?? null,
+    longitude: toNumber(item.ga_lon_gapi) ?? reference?.longitude ?? null,
+  };
+}
+
+async function loadVolcanoCoordinates(
+  supabase: SupabaseClient,
+): Promise<Map<string, VolcanoCoordinates>> {
+  const { data, error } = await supabase
+    .from("volcanoes")
+    .select("ga_code, latitude, longitude");
+
+  if (error) {
+    console.error(`failed to read volcano coordinates: ${error.message}`);
+    return new Map();
+  }
+
+  const references = new Map<string, VolcanoCoordinates>();
+  for (const row of data ?? []) {
+    references.set(row.ga_code as string, {
+      latitude: toNumber(row.latitude as number | null),
+      longitude: toNumber(row.longitude as number | null),
+    });
+  }
+  return references;
+}
+
 function regionLabel(item: VolcanoStatusItem): string {
   const parts = [item.ga_kab_gapi, item.ga_prov_gapi].filter(
     (part): part is string => Boolean(part),
@@ -118,9 +155,14 @@ async function upsertVolcano(
   supabase: SupabaseClient,
   item: VolcanoStatusItem,
   syncedAt: Date,
+  references: Map<string, VolcanoCoordinates>,
 ): Promise<void> {
   const previousLevel = await getPreviousLevel(supabase, item.ga_code);
   const mapping = mapVolcanoStage(previousLevel, item.ga_status);
+  const coordinates = resolveVolcanoCoordinates(
+    item,
+    references.get(item.ga_code) ?? null,
+  );
 
   const { error } = await supabase.from("disaster_events").upsert(
     {
@@ -134,8 +176,8 @@ async function upsertVolcano(
       magnitude: null,
       tsunami_potential: false,
       hazard_radius_km: hazardRadiusForVolcano(item.ga_code, item.ga_status),
-      latitude: item.ga_lat_gapi ?? null,
-      longitude: item.ga_lon_gapi ?? null,
+      latitude: coordinates.latitude,
+      longitude: coordinates.longitude,
       province_name: item.ga_prov_gapi ?? null,
       regency_name: item.ga_kab_gapi ?? null,
       simplified_tts_script: buildVolcanoTts({
@@ -172,8 +214,10 @@ async function syncVolcanoes(
       return;
     }
 
+    const references = await loadVolcanoCoordinates(supabase);
+
     for (const item of response.data ?? []) {
-      await upsertVolcano(supabase, item, syncedAt);
+      await upsertVolcano(supabase, item, syncedAt, references);
     }
 
     await logSync(supabase, "volcano/list/status-date", "SUCCESS", syncedAt);
@@ -190,7 +234,7 @@ async function syncVolcanoes(
   }
 }
 
-function toNumber(value: number | string | undefined): number | null {
+function toNumber(value: number | string | null | undefined): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null;
   }

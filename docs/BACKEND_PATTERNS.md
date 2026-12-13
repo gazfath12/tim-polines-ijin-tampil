@@ -26,6 +26,12 @@ SELECT * FROM check_user_hazard_zones(:lng, :lat);
 
 - Penentu utama zona bahaya adalah `distance_meters` / `in_polygon`.
 - `regency_name` hanya dipakai sebagai filter sekunder (*banner* kewaspadaan regional).
+- RPC memakai `coalesce(disaster_events.epicentre_or_peak, volcanoes.location)` karena
+  payload live `volcano/list/status-date` tidak membawa koordinat; worker juga mengisi
+  koordinat dari tabel `volcanoes` saat sync.
+- Baris gempa bumi dibatasi `synced_at >= now() - interval '24 hours'` agar analisis lama
+  tidak memicu popup; gunung api tetap tampil karena level adalah state persisten.
+
 
 ---
 
