@@ -1,4 +1,4 @@
-package id.phandu.widget
+﻿package id.phandu.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -12,10 +12,11 @@ class PhanduLargeListProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_large_list)
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://tim-polines-ijin-tampil.vercel.app/home"))
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://web-ecru-tau-fg7wa9tva5.vercel.app/home"))
             val pendingIntent = PendingIntent.getActivity(context, 3, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widget_large_list_root, pendingIntent)
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 }
+

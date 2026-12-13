@@ -1,4 +1,4 @@
-package id.phandu.widget
+﻿package id.phandu.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -21,7 +21,7 @@ class PhanduWidgetProvider : AppWidgetProvider() {
             // Ketuk widget untuk membuka PWA PHANDU
             val openAppIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://tim-polines-ijin-tampil.vercel.app/home")
+                Uri.parse("https://web-ecru-tau-fg7wa9tva5.vercel.app/home")
             )
             val pendingIntent = PendingIntent.getActivity(
                 context,
@@ -31,14 +31,15 @@ class PhanduWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-            views.setTextViewText(R.id.widget_title, "PHANDU · Siaga Bencana")
-            views.setTextViewText(R.id.widget_status, "Gunung Merapi: SIAGA ↑")
+            views.setTextViewText(R.id.widget_title, "PHANDU Â· Siaga Bencana")
+            views.setTextViewText(R.id.widget_status, "Gunung Merapi: SIAGA â†‘")
             views.setTextViewText(
                 R.id.widget_sub,
-                "Sumber: MAGMA Indonesia, PVMBG · Ketuk untuk buka"
+                "Sumber: MAGMA Indonesia, PVMBG Â· Ketuk untuk buka"
             )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 }
+
