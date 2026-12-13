@@ -124,6 +124,47 @@ export default function HomePage() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [scrollPct, setScrollPct] = useState(0);
   const hasGreetedRef = useRef(false);
+  const [notifPerm, setNotifPerm] = useState<string>("default");
+  const [locGranted, setLocGranted] = useState<boolean>(false);
+  const [installPrompt, setInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setNotifPerm(Notification.permission);
+    }
+    function handleBeforeInstall(e: Event) {
+      e.preventDefault();
+      setInstallPrompt(e as unknown as { prompt: () => Promise<void> });
+    }
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+  }, []);
+
+  function handleEnableLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      () => setLocGranted(true),
+      () => setLocGranted(false),
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
+
+  async function handleEnableNotif() {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    setNotifPerm(perm);
+    if (perm === "granted" && "serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        reg.showNotification("PHANDU — Notifikasi Siaga Aktif", {
+          body: "Anda akan menerima peringatan zona bahaya MAGMA Indonesia (PVMBG).",
+          icon: "/icons/icon-192.png",
+        });
+      }
+    }
+  }
 
   // Cek nama pengguna & apakah kunjungan pertama setelah login (panduan fitur) atau kunjungan ke-2+ (ringkasan wilayah bencana)
   useEffect(() => {
@@ -416,12 +457,41 @@ export default function HomePage() {
       </main>
 
       <div className="flex flex-col items-center gap-2">
-        <Link
-          href="/emergency?demo=1"
-          className="inline-flex items-center gap-1 rounded-full bg-stage-8 px-3.5 py-1.5 text-xs font-bold text-on-stage-8 hover:opacity-90"
-        >
-          [SIMULASI DEMO] Peringatan Darurat
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Link
+            href="/emergency?demo=1"
+            className="inline-flex items-center gap-1 rounded-full bg-stage-8 px-3.5 py-1.5 text-xs font-bold text-on-stage-8 hover:opacity-90"
+          >
+            [SIMULASI DEMO] Peringatan Darurat
+          </Link>
+          {!locGranted && (
+            <button
+              type="button"
+              onClick={handleEnableLocation}
+              className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface px-3.5 py-1.5 text-xs font-bold text-light-primary hover:bg-light-surface-container-low"
+            >
+              Aktifkan Lokasi
+            </button>
+          )}
+          {notifPerm !== "granted" && (
+            <button
+              type="button"
+              onClick={handleEnableNotif}
+              className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface px-3.5 py-1.5 text-xs font-bold text-light-primary hover:bg-light-surface-container-low"
+            >
+              Aktifkan Notifikasi
+            </button>
+          )}
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={() => installPrompt.prompt()}
+              className="inline-flex items-center gap-1 rounded-full bg-light-primary px-3.5 py-1.5 text-xs font-bold text-light-on-primary hover:opacity-90"
+            >
+              Install Aplikasi
+            </button>
+          )}
+        </div>
         <Attribution />
       </div>
     </div>
