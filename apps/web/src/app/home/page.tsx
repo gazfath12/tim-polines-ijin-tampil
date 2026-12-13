@@ -126,6 +126,7 @@ export default function HomePage() {
   const hasGreetedRef = useRef(false);
   const [notifPerm, setNotifPerm] = useState<string>("default");
   const [locGranted, setLocGranted] = useState<boolean>(false);
+  const [permStep, setPermStep] = useState<"none" | "location" | "notification">("none");
   const [installPrompt, setInstallPrompt] = useState<{
     prompt: () => Promise<void>;
   } | null>(null);
@@ -134,6 +135,16 @@ export default function HomePage() {
     if (typeof window !== "undefined" && "Notification" in window) {
       setNotifPerm(Notification.permission);
     }
+    if (
+      typeof window !== "undefined" &&
+      window.localStorage.getItem("phandu_permissions_prompted") !== "1"
+    ) {
+      const t = window.setTimeout(() => setPermStep("location"), 900);
+      return () => window.clearTimeout(t);
+    }
+  }, []);
+
+  useEffect(() => {
     function handleBeforeInstall(e: Event) {
       e.preventDefault();
       setInstallPrompt(e as unknown as { prompt: () => Promise<void> });
@@ -143,16 +154,35 @@ export default function HomePage() {
   }, []);
 
   function handleEnableLocation() {
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setPermStep("notification");
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
-      () => setLocGranted(true),
-      () => setLocGranted(false),
+      () => {
+        setLocGranted(true);
+        if (permStep === "location") setPermStep("notification");
+      },
+      () => {
+        setLocGranted(false);
+        if (permStep === "location") setPermStep("notification");
+      },
       { enableHighAccuracy: true, timeout: 8000 },
     );
   }
 
+  function finishPermissionFlow() {
+    setPermStep("none");
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("phandu_permissions_prompted", "1");
+    }
+  }
+
   async function handleEnableNotif() {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      finishPermissionFlow();
+      return;
+    }
     const perm = await Notification.requestPermission();
     setNotifPerm(perm);
     if (perm === "granted" && "serviceWorker" in navigator) {
@@ -164,6 +194,7 @@ export default function HomePage() {
         });
       }
     }
+    finishPermissionFlow();
   }
 
   // Cek nama pengguna & apakah kunjungan pertama setelah login (panduan fitur) atau kunjungan ke-2+ (ringkasan wilayah bencana)
@@ -494,6 +525,75 @@ export default function HomePage() {
         </div>
         <Attribution />
       </div>
+
+      {/* Pre-prompt Modal: Step 1 Izin Lokasi -> Step 2 Izin Notifikasi */}
+      {permStep !== "none" && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5"
+        >
+          <div className="w-full max-w-sm rounded-[24px] bg-light-surface p-6 text-center shadow-2xl border border-light-outline-variant flex flex-col items-center gap-4">
+            <div className="w-14 h-14 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center">
+              <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
+                {permStep === "location" ? "location_on" : "notifications_active"}
+              </span>
+            </div>
+
+            {permStep === "location" ? (
+              <>
+                <h2 className="text-lg font-bold text-light-on-surface">
+                  Izinkan PHANDU Mengakses Lokasi
+                </h2>
+                <p className="text-sm text-light-on-surface-variant text-pretty">
+                  Lokasi digunakan untuk mendeteksi zona bahaya gunung api atau gempa di sekitarmu dan mengarahkan ke titik kumpul terdekat.
+                </p>
+                <div className="w-full flex flex-col gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleEnableLocation}
+                    className="w-full min-h-12 rounded-full bg-light-primary text-light-on-primary font-bold text-sm hover:opacity-90"
+                  >
+                    Izinkan Lokasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPermStep("notification")}
+                    className="w-full min-h-10 rounded-full text-sm font-semibold text-light-on-surface-variant hover:bg-light-surface-container-low"
+                  >
+                    Nanti Saja
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-bold text-light-on-surface">
+                  Aktifkan Notifikasi Peringatan
+                </h2>
+                <p className="text-sm text-light-on-surface-variant text-pretty">
+                  Dapatkan peringatan darurat real-time saat status gunung api atau gempa di wilayahmu meningkat.
+                </p>
+                <div className="w-full flex flex-col gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleEnableNotif}
+                    className="w-full min-h-12 rounded-full bg-light-primary text-light-on-primary font-bold text-sm hover:opacity-90"
+                  >
+                    Izinkan Notifikasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={finishPermissionFlow}
+                    className="w-full min-h-10 rounded-full text-sm font-semibold text-light-on-surface-variant hover:bg-light-surface-container-low"
+                  >
+                    Lewati
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
