@@ -15,6 +15,10 @@
 #   ./scripts/inject-volcanoes.sh --dry-run
 #   ./scripts/inject-volcanoes.sh
 #
+# The MAGMA bearer token is cached (default ~/.cache/phandu/magma-token, 0600)
+# and reused across runs, because login is limited to 1 success/hour. Override
+# the cache path with MAGMA_TOKEN_FILE, or set MAGMA_TOKEN to skip login.
+#
 # Flags:
 #   --dry-run       Fetch + normalise, print a summary, do not write to DB.
 #   --limit N       Only process the first N volcanoes.
@@ -26,9 +30,10 @@ MAGMA_BASE="${MAGMA_API_BASE_URL:-https://vsi.esdm.go.id/data}"
 DRY_RUN=0
 LIMIT=0
 CHUNK=100
+TOKEN_CACHE="${MAGMA_TOKEN_FILE:-${XDG_CACHE_HOME:-$HOME/.cache}/phandu/magma-token}"
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -49,36 +54,58 @@ command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
 payload=""
 login_tmp=""
+login_headers=""
 resp=""
-cleanup() { rm -f "${payload:-}" "${login_tmp:-}" "${resp:-}"; }
+cleanup() {
+  rm -f "${payload:-}" "${login_tmp:-}" "${login_headers:-}" "${resp:-}"
+}
 trap cleanup EXIT
 
 # ---------------------------------------------------------------------------
-# 1. Bearer token (reuse MAGMA_TOKEN, else one login attempt — never loop)
+# 1. Bearer token: env override → cached token → one login (never loop)
 # ---------------------------------------------------------------------------
+token=""
 if [[ -n "${MAGMA_TOKEN:-}" ]]; then
   token="$MAGMA_TOKEN"
+elif [[ -s "$TOKEN_CACHE" ]]; then
+  token=$(tr -d '[:space:]' < "$TOKEN_CACHE")
+  echo "Using cached MAGMA token (${TOKEN_CACHE})."
 else
   : "${MAGMA_APP_ID:?Set MAGMA_APP_ID (or MAGMA_TOKEN)}"
   : "${MAGMA_SECRET_KEY:?Set MAGMA_SECRET_KEY (or MAGMA_TOKEN)}"
 
   login_tmp=$(mktemp)
-  login_code=$(curl -sS -o "$login_tmp" -w '%{http_code}' -X POST -G \
+  login_headers=$(mktemp)
+  login_code=$(curl -sS -D "$login_headers" -o "$login_tmp" \
+    -w '%{http_code}' -X POST -G \
     --data-urlencode "app_id=${MAGMA_APP_ID}" \
     --data-urlencode "secret_key=${MAGMA_SECRET_KEY}" \
     "${MAGMA_BASE}/api/login/stakeholder" || true)
 
   if [[ "$login_code" != "200" ]]; then
-    echo "MAGMA login failed (HTTP ${login_code}). Not retrying: max 10 failed logins/hour." >&2
+    retry_after=$(awk 'BEGIN{IGNORECASE=1} /^retry-after:/{gsub("\r","",$2); print $2}' \
+      "$login_headers" | tail -n1)
+    if [[ "$retry_after" =~ ^[0-9]+$ ]]; then
+      echo "MAGMA login rate limited (HTTP ${login_code}); retry after ${retry_after}s (~$(( (retry_after + 59) / 60 )) min). Not retrying." >&2
+    elif [[ -n "$retry_after" ]]; then
+      echo "MAGMA login rate limited (HTTP ${login_code}); retry after ${retry_after}. Not retrying." >&2
+    else
+      echo "MAGMA login failed (HTTP ${login_code}). Not retrying: max 10 failed logins/hour." >&2
+    fi
     exit 1
   fi
 
   token=$(jq -r '.token // empty' "$login_tmp")
-  rm -f "$login_tmp"; login_tmp=""
+  rm -f "$login_tmp" "$login_headers"; login_tmp=""; login_headers=""
   if [[ -z "$token" ]]; then
     echo "MAGMA login response did not contain a token." >&2
     exit 1
   fi
+
+  mkdir -p "$(dirname "$TOKEN_CACHE")"
+  printf '%s' "$token" > "$TOKEN_CACHE"
+  chmod 600 "$TOKEN_CACHE"
+  echo "MAGMA login OK; token cached at ${TOKEN_CACHE}."
 fi
 
 # ---------------------------------------------------------------------------
@@ -93,7 +120,9 @@ unset token
 case "$code" in
   200) ;;
   401|403)
-    echo "MAGMA auth error (HTTP ${code}); token invalid or revoked. Not retrying." >&2
+    rm -f "$TOKEN_CACHE"
+    echo "MAGMA auth error (HTTP ${code}); cached token removed. Wait for the" >&2
+    echo "1-hour login window before re-running (do not retry in a loop)." >&2
     exit 1 ;;
   429)
     echo "MAGMA rate limited (HTTP 429). Wait Retry-After before retrying." >&2

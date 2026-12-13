@@ -10,8 +10,17 @@ export const MAGMA_PATHS = {
 } as const;
 
 const TOKEN_KEY = "magma:bearer_token";
+const TOKEN_EXPIRES_AT_KEY = "magma:token_expires_at";
 const LOGIN_GUARD_KEY = "magma:login_guard";
 const RETRY_AFTER_KEY = "magma:retry_after_until";
+
+/** Login attempts are capped at 1 success/hour. */
+const LOGIN_GUARD_SECONDS = 3600;
+/** Refresh the cached token this long before its real expiry. */
+const TOKEN_SAFETY_MARGIN_SECONDS = 24 * 3600;
+/** Clamp KV TTL; re-login monthly is still far under the 1/hour limit. */
+const MAX_TOKEN_TTL_SECONDS = 30 * 24 * 3600;
+const MIN_TOKEN_TTL_SECONDS = 60;
 
 export class MagmaError extends Error {
   constructor(
@@ -43,6 +52,48 @@ export class MagmaRateLimitError extends MagmaError {
 export interface MagmaDeps {
   fetchImpl?: typeof fetch;
   now?: () => number;
+}
+
+interface LoginResponse {
+  token?: string;
+  days_remaining?: number;
+  expired_at?: string;
+}
+
+/**
+ * Token lifetime is the `app_id` subscription (days), not the 1-hour login
+ * limit. Cache it for its real lifetime (minus a safety margin) so we do not
+ * re-login every hour.
+ */
+function computeTokenTtlSeconds(
+  body: LoginResponse,
+  nowMs: number,
+): { ttl: number; expiresAtMs: number | null } {
+  let expiresAtMs: number | null = null;
+
+  if (
+    typeof body.days_remaining === "number" &&
+    Number.isFinite(body.days_remaining) &&
+    body.days_remaining > 0
+  ) {
+    expiresAtMs = nowMs + body.days_remaining * 86_400_000;
+  } else if (typeof body.expired_at === "string") {
+    const parsed = Date.parse(`${body.expired_at.replace(" ", "T")}Z`);
+    if (!Number.isNaN(parsed)) {
+      expiresAtMs = parsed;
+    }
+  }
+
+  if (expiresAtMs === null) {
+    return { ttl: MAX_TOKEN_TTL_SECONDS, expiresAtMs: null };
+  }
+
+  const remaining = Math.floor((expiresAtMs - nowMs) / 1000);
+  const ttl = Math.min(
+    MAX_TOKEN_TTL_SECONDS,
+    Math.max(MIN_TOKEN_TTL_SECONDS, remaining - TOKEN_SAFETY_MARGIN_SECONDS),
+  );
+  return { ttl, expiresAtMs };
 }
 
 /**
@@ -84,7 +135,9 @@ export async function getMagmaToken(
   // Never log loginUrl: it carries secret_key in the query string.
   const response = await fetchImpl(loginUrl.toString(), { method: "POST" });
 
-  await env.MAGMA_CACHE.put(LOGIN_GUARD_KEY, "1", { expirationTtl: 3600 });
+  await env.MAGMA_CACHE.put(LOGIN_GUARD_KEY, "1", {
+    expirationTtl: LOGIN_GUARD_SECONDS,
+  });
 
   if (!response.ok) {
     throw new MagmaAuthError(
@@ -93,12 +146,21 @@ export async function getMagmaToken(
     );
   }
 
-  const body = (await response.json()) as { token?: string };
+  const body = (await response.json()) as LoginResponse;
   if (!body.token) {
     throw new MagmaAuthError("MAGMA login response did not include a token");
   }
 
-  await env.MAGMA_CACHE.put(TOKEN_KEY, body.token, { expirationTtl: 3300 });
+  const nowMs = deps.now?.() ?? Date.now();
+  const { ttl, expiresAtMs } = computeTokenTtlSeconds(body, nowMs);
+
+  await env.MAGMA_CACHE.put(TOKEN_KEY, body.token, { expirationTtl: ttl });
+  if (expiresAtMs !== null) {
+    await env.MAGMA_CACHE.put(TOKEN_EXPIRES_AT_KEY, String(expiresAtMs), {
+      expirationTtl: ttl,
+    });
+  }
+
   return body.token;
 }
 
@@ -137,7 +199,10 @@ export async function fetchMagmaJson<T>(
   });
 
   if (response.status === 401 || response.status === 403) {
-    await env.MAGMA_CACHE.delete(TOKEN_KEY);
+    await Promise.all([
+      env.MAGMA_CACHE.delete(TOKEN_KEY),
+      env.MAGMA_CACHE.delete(TOKEN_EXPIRES_AT_KEY),
+    ]);
     throw new MagmaAuthError(
       `MAGMA auth error (HTTP ${response.status}); marking data stale`,
       response.status,

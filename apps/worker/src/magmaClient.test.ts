@@ -10,17 +10,24 @@ import type { Env } from "./types.js";
 
 class MemoryKV {
   private store = new Map<string, string>();
+  readonly ttls = new Map<string, number | undefined>();
 
   async get(key: string): Promise<string | null> {
     return this.store.get(key) ?? null;
   }
 
-  async put(key: string, value: string): Promise<void> {
+  async put(
+    key: string,
+    value: string,
+    options?: { expirationTtl?: number },
+  ): Promise<void> {
     this.store.set(key, value);
+    this.ttls.set(key, options?.expirationTtl);
   }
 
   async delete(key: string): Promise<void> {
     this.store.delete(key);
+    this.ttls.delete(key);
   }
 }
 
@@ -65,6 +72,51 @@ describe("magmaClient", () => {
     expect(await getMagmaToken(env, { fetchImpl: fetchImpl as unknown as typeof fetch })).toBe("abc123");
     expect(await getMagmaToken(env, { fetchImpl: fetchImpl as unknown as typeof fetch })).toBe("abc123");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("caches a long-lived token for its real lifetime (clamped to 30 days)", async () => {
+    const kv = new MemoryKV();
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ token: "abc", days_remaining: 624 }), {
+        status: 200,
+      }),
+    );
+    const env = makeEnv({
+      MAGMA_CACHE: kv as unknown as KVNamespace,
+      MAGMA_MODE: "live",
+      MAGMA_APP_ID: "app",
+      MAGMA_SECRET_KEY: "secret",
+    });
+
+    await getMagmaToken(env, {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      now: () => 0,
+    });
+
+    expect(kv.ttls.get("magma:bearer_token")).toBe(30 * 24 * 3600);
+    expect(kv.ttls.get("magma:token_expires_at")).toBe(30 * 24 * 3600);
+  });
+
+  it("subtracts the 24h safety margin for a short-lived token", async () => {
+    const kv = new MemoryKV();
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ token: "abc", days_remaining: 2 }), {
+        status: 200,
+      }),
+    );
+    const env = makeEnv({
+      MAGMA_CACHE: kv as unknown as KVNamespace,
+      MAGMA_MODE: "live",
+      MAGMA_APP_ID: "app",
+      MAGMA_SECRET_KEY: "secret",
+    });
+
+    await getMagmaToken(env, {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      now: () => 0,
+    });
+
+    expect(kv.ttls.get("magma:bearer_token")).toBe(2 * 86_400 - 86_400);
   });
 
   it("refuses to login while the hourly guard is active", async () => {
