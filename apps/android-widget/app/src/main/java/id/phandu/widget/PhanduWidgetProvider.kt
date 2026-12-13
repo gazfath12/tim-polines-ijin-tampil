@@ -21,7 +21,7 @@ class PhanduWidgetProvider : AppWidgetProvider() {
             // Ketuk widget untuk membuka PWA PHANDU
             val openAppIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://web-ecru-tau-fg7wa9tva5.vercel.app/home")
+                Uri.parse("https://phandu.waraz.my.id/home")
             )
             val pendingIntent = PendingIntent.getActivity(
                 context,
@@ -42,4 +42,5 @@ class PhanduWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
 
