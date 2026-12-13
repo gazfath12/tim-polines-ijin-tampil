@@ -125,6 +125,7 @@ export default function HomePage() {
   const [scrollPct, setScrollPct] = useState(0);
   const hasGreetedRef = useRef(false);
   const [notifPerm, setNotifPerm] = useState<string>("default");
+  const [locGranted, setLocGranted] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<{
     prompt: () => Promise<void>;
   } | null>(null);
@@ -140,6 +141,15 @@ export default function HomePage() {
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
   }, []);
+
+  function handleEnableLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      () => setLocGranted(true),
+      () => setLocGranted(false),
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
 
   async function handleEnableNotif() {
     if (typeof window === "undefined" || !("Notification" in window)) return;
@@ -454,6 +464,15 @@ export default function HomePage() {
           >
             [SIMULASI DEMO] Peringatan Darurat
           </Link>
+          {!locGranted && (
+            <button
+              type="button"
+              onClick={handleEnableLocation}
+              className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface px-3.5 py-1.5 text-xs font-bold text-light-primary hover:bg-light-surface-container-low"
+            >
+              Aktifkan Lokasi
+            </button>
+          )}
           {notifPerm !== "granted" && (
             <button
               type="button"
