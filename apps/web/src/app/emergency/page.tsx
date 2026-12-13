@@ -30,7 +30,7 @@ function EmergencyPopupContent() {
 
   const [session, setSession] = useState<ActiveSessionData | null>(null);
   const [phase, setPhase] = useState<1 | 2>(1);
-  const [secondsLeft, setSecondsLeft] = useState(15);
+  const [secondsLeft, setSecondsLeft] = useState(360);
   const [lastCoords, setLastCoords] = useState<Coordinates | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>(
