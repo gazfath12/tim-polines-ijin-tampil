@@ -1,67 +1,134 @@
+"use client";
+
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Attribution } from "@/components/Attribution";
+
+const SatelliteMapClient = dynamic(
+  () =>
+    import("@/components/SatelliteMapClient").then(
+      (mod) => mod.SatelliteMapClient,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full min-h-[460px] w-full items-center justify-center bg-brand-navy text-on-brand-navy text-sm font-semibold">
+        Memuat Peta Satelit...
+      </div>
+    ),
+  },
+);
+
+function MapContent() {
+  const searchParams = useSearchParams();
+  const [legendOpen, setLegendOpen] = useState(false);
+
+  const rawLat = Number(searchParams.get("lat"));
+  const rawLng = Number(searchParams.get("lng"));
+  const eventId = searchParams.get("eventId");
+
+  const focusLat = Number.isFinite(rawLat) && rawLat !== 0 ? rawLat : -7.62;
+  const focusLng = Number.isFinite(rawLng) && rawLng !== 0 ? rawLng : 110.45;
+  const zoom = eventId ? 12 : 11;
+
+  return (
+    <div className="min-h-screen w-full relative overflow-hidden flex flex-col justify-between bg-emergency-void">
+      <div className="absolute inset-0 z-0">
+        <SatelliteMapClient focusLat={focusLat} focusLng={focusLng} zoom={zoom} />
+      </div>
+
+      <header className="relative z-10 p-4 lg:p-6 flex items-start justify-between gap-3 pointer-events-none">
+        <div className="flex flex-col gap-2 pointer-events-auto">
+          <div className="flex items-center gap-3 rounded-full border border-light-outline-variant bg-light-surface/95 p-1.5 pr-5 text-light-on-surface shadow-lg">
+            <Link
+              href="/home"
+              aria-label="Kembali ke Beranda"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface text-light-on-surface shadow-sm hover:bg-light-surface-container-low"
+            >
+              ←
+            </Link>
+            <h1 className="text-base font-bold">Peta Bencana</h1>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-light-outline-variant bg-light-surface/95 px-3 py-1.5 text-xs font-semibold text-light-on-surface-variant shadow-sm">
+            {eventId
+              ? `Fokus: ${eventId === "merapi" ? "Gunung Merapi" : "Gempa Gunungkidul"} (${focusLat.toFixed(4)}, ${focusLng.toFixed(4)})`
+              : "Esri Satellite Hybrid + Offline Ready"}
+          </span>
+        </div>
+
+        <div className="flex flex-col items-end gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setLegendOpen((prev) => !prev)}
+            aria-expanded={legendOpen}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-light-outline-variant bg-light-surface/95 px-4 py-2 text-xs font-semibold text-light-on-surface shadow-lg"
+          >
+            Legenda
+          </button>
+
+          {legendOpen ? (
+            <div className="min-w-[190px] rounded-[20px] border border-light-outline-variant bg-light-surface/95 p-3.5 text-light-on-surface shadow-lg flex flex-col gap-2 text-xs font-semibold">
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-stage-8 shrink-0" />
+                <span>Radius Bahaya 15 km</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-stage-6 shrink-0" />
+                <span>Radius KRB III 5–7 km</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-stage-3 shrink-0" />
+                <span>Titik Kumpul / TES</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-stage-1 shrink-0" />
+                <span>Pusat Gempa ≈</span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      <footer className="relative z-10 p-4 lg:p-6 flex flex-col gap-3 pointer-events-none">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3 pointer-events-auto">
+          <article className="w-full max-w-md rounded-[20px] border border-light-outline-variant bg-light-surface p-4 text-light-on-surface shadow-xl flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold text-light-on-surface-variant">
+                Titik Kumpul Terdekat
+              </p>
+              <h2 className="text-base font-bold">
+                Barak Pengungsian - 2,3 km
+              </h2>
+            </div>
+            <Link
+              href="/emergency"
+              className="shrink-0 inline-flex min-h-12 items-center justify-center rounded-full bg-light-primary px-5 py-2.5 text-sm font-bold text-light-on-primary shadow-sm hover:opacity-90"
+            >
+              Simulasi Darurat
+            </Link>
+          </article>
+        </div>
+        <div className="pointer-events-auto max-w-md">
+          <Attribution updatedAt="14:30 WIB" />
+        </div>
+      </footer>
+    </div>
+  );
+}
 
 export default function SatelliteMapPage() {
   return (
-    <div className="min-h-screen w-full max-w-5xl mx-auto flex flex-col justify-between px-5 py-5 gap-4">
-      <header className="flex items-center justify-between gap-3">
-        <Link
-          href="/home"
-          className="inline-flex items-center justify-center min-h-12 px-4 rounded-full border border-light-outline-variant bg-light-surface text-sm font-bold shadow-sm"
-        >
-          ← Beranda
-        </Link>
-        <h1 className="text-base lg:text-lg font-bold">
-          Peta Satelit Bencana
-        </h1>
-        <span className="inline-flex items-center min-h-10 px-3 rounded-full bg-stage-3-container text-on-stage-3-container text-xs font-semibold">
-          Esri Hybrid + Offline Ready
-        </span>
-      </header>
-
-      <main className="flex-1 rounded-[20px] border border-light-outline-variant bg-brand-navy text-on-brand-navy p-6 flex flex-col justify-between min-h-[420px]">
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full bg-stage-8 px-3 py-1 text-xs font-bold text-on-stage-8">
-            Merapi Radius 15 km
-          </span>
-          <span className="rounded-full bg-stage-6 px-3 py-1 text-xs font-bold text-on-stage-6">
-            KRB III 5–7 km
-          </span>
-          <span className="rounded-full bg-stage-3 px-3 py-1 text-xs font-bold text-on-stage-3">
-            Barak Pengungsian / TES
-          </span>
-          <span className="rounded-full bg-stage-1 px-3 py-1 text-xs font-bold text-on-stage-1">
-            Episentrum Gempa ≈
-          </span>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-brand-navy text-on-brand-navy text-sm font-semibold">
+          Menyiapkan Peta Satelit...
         </div>
-
-        <div className="my-auto text-center py-8">
-          <p className="text-lg font-bold">
-            Canvas Leaflet + Esri World Imagery
-          </p>
-          <p className="mt-1 text-sm text-on-brand-navy/80">
-            Siap diintegrasikan dengan layer /api/v1/map/satellite-layers &amp;
-            cached fallback tiles.
-          </p>
-        </div>
-
-        <div className="rounded-[20px] bg-light-surface p-4 text-light-on-surface flex items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold text-light-on-surface-variant">
-              Titik Kumpul Terdekat
-            </p>
-            <p className="text-base font-bold">Barak Pengungsian — 2,3 km</p>
-          </div>
-          <Link
-            href="/emergency"
-            className="inline-flex items-center min-h-12 px-5 rounded-full bg-light-primary text-light-on-primary text-sm font-bold"
-          >
-            Simulasi Darurat
-          </Link>
-        </div>
-      </main>
-
-      <Attribution updatedAt="14:30 WIB" />
-    </div>
+      }
+    >
+      <MapContent />
+    </Suspense>
   );
 }

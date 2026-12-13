@@ -14,9 +14,9 @@ export function PhanduMascot({
       ? "#DC2626"
       : expression === "relieved"
         ? "#16A34A"
-        : "#14B8A6";
+        : "#F97316";
 
-  const auraOpacity = expression === "critical" ? 0.22 : 0.12;
+  const auraOpacity = expression === "critical" ? 0.2 : 0.12;
 
   return (
     <svg
@@ -27,72 +27,81 @@ export function PhanduMascot({
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <circle cx="60" cy="68" r="44" fill={auraColor} fillOpacity={auraOpacity} />
-      <circle
-        cx="60"
-        cy="68"
-        r="34"
-        fill="#FFFFFF"
+      <circle cx="60" cy="64" r="46" fill={auraColor} fillOpacity={auraOpacity} />
+
+      {/* Left & Right Arms */}
+      <path
+        d="M36 72C26 70 22 62 24 55"
         stroke="#0F2A4A"
         strokeWidth="3.5"
-      />
-      {expression === "informing" || expression === "guiding" ? (
-        <circle
-          cx="96"
-          cy="62"
-          r="8"
-          fill="#FFFFFF"
-          stroke="#0F2A4A"
-          strokeWidth="3"
-        />
-      ) : null}
-      <path
-        d="M35 88C42 95 78 95 85 88"
-        stroke="#14B8A6"
-        strokeWidth="7"
         strokeLinecap="round"
       />
+      <circle cx="24" cy="53" r="4" fill="#FFEDD5" stroke="#0F2A4A" strokeWidth="2.5" />
       <path
-        d="M30 48C30 30 43 18 60 18C77 18 90 30 90 48H30Z"
+        d="M84 72C94 68 98 58 95 50"
+        stroke="#0F2A4A"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+      <circle cx="95" cy="48" r="4.5" fill="#FFEDD5" stroke="#0F2A4A" strokeWidth="2.5" />
+
+      {/* Boots */}
+      <ellipse cx="48" cy="102" rx="7" ry="4.5" fill="#0F2A4A" />
+      <ellipse cx="72" cy="102" rx="7" ry="4.5" fill="#0F2A4A" />
+
+      {/* Orange Volcano Body */}
+      <path
+        d="M42 40L28 92C27 96 31 99 36 99H84C89 99 93 96 92 92L78 40H42Z"
         fill="#F97316"
         stroke="#0F2A4A"
         strokeWidth="3.5"
         strokeLinejoin="round"
       />
+      {/* Belly highlight */}
+      <path
+        d="M46 58L38 92H82L74 58H46Z"
+        fill="#FB923C"
+        fillOpacity="0.45"
+      />
+
+      {/* White Safety Helmet */}
+      <path
+        d="M36 42C36 26 46 17 60 17C74 17 84 26 84 42H36Z"
+        fill="#FFFFFF"
+        stroke="#0F2A4A"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
       <rect
-        x="24"
-        y="45"
-        width="72"
-        height="8"
-        rx="4"
-        fill="#EA580C"
+        x="30"
+        y="39"
+        width="60"
+        height="7"
+        rx="3.5"
+        fill="#F1F5F9"
         stroke="#0F2A4A"
         strokeWidth="3"
       />
-      <rect x="54" y="25" width="12" height="10" rx="3" fill="#FFFFFF" />
-      <path
-        d="M60 27V33M57 30H63"
-        stroke="#0F2A4A"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+      {/* Orange Badge on Helmet */}
+      <path d="M60 23L65 33H55L60 23Z" fill="#F97316" />
 
+      {/* Eyes & Mouth by Expression */}
       {expression === "relieved" ? (
         <>
           <path
-            d="M40 65C42.5 59.5 51.5 59.5 54 65"
+            d="M45 62C47 57 53 57 55 62"
             stroke="#0F172A"
-            strokeWidth="3.5"
+            strokeWidth="3"
             strokeLinecap="round"
           />
           <path
-            d="M66 65C68.5 59.5 77.5 59.5 80 65"
+            d="M65 62C67 57 73 57 75 62"
             stroke="#0F172A"
-            strokeWidth="3.5"
+            strokeWidth="3"
             strokeLinecap="round"
           />
           <path
-            d="M51 75C54.5 79.5 65.5 79.5 69 75"
+            d="M52 72C55 77 65 77 68 72"
             stroke="#0F172A"
             strokeWidth="3"
             strokeLinecap="round"
@@ -101,49 +110,35 @@ export function PhanduMascot({
       ) : expression === "critical" || expression === "alert" ? (
         <>
           <path
-            d="M40 56L53 60M80 56L67 60"
+            d="M43 54L54 57M77 54L66 57"
             stroke="#0F172A"
-            strokeWidth="3.5"
+            strokeWidth="3"
             strokeLinecap="round"
           />
-          <circle cx="47" cy="65" r="5.5" fill="#0F172A" />
-          <circle cx="45.5" cy="63.5" r="1.8" fill="#FFFFFF" />
-          <circle cx="73" cy="65" r="5.5" fill="#0F172A" />
-          <circle cx="71.5" cy="63.5" r="1.8" fill="#FFFFFF" />
+          <circle cx="49" cy="63" r="5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+          <circle cx="49" cy="63" r="2.5" fill="#0F172A" />
+          <circle cx="71" cy="63" r="5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+          <circle cx="71" cy="63" r="2.5" fill="#0F172A" />
           <ellipse
             cx="60"
-            cy="79"
-            rx="6"
-            ry="5"
-            fill="#DC2626"
+            cy="76"
+            rx="5.5"
+            ry="4.5"
+            fill="#7F1D1D"
             stroke="#0F172A"
             strokeWidth="2.5"
           />
         </>
       ) : (
         <>
-          <circle cx="47" cy="63" r="5.5" fill="#0F172A" />
-          <circle cx="45.2" cy="61.2" r="2" fill="#FFFFFF" />
-          <circle cx="73" cy="63" r="5.5" fill="#0F172A" />
-          <circle cx="71.2" cy="61.2" r="2" fill="#FFFFFF" />
-          <ellipse
-            cx="38"
-            cy="71"
-            rx="4.5"
-            ry="2.8"
-            fill="#F97316"
-            fillOpacity="0.28"
-          />
-          <ellipse
-            cx="82"
-            cy="71"
-            rx="4.5"
-            ry="2.8"
-            fill="#F97316"
-            fillOpacity="0.28"
-          />
+          <circle cx="49" cy="61" r="5.5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+          <circle cx="49.5" cy="61" r="2.8" fill="#0F172A" />
+          <circle cx="48" cy="59.5" r="1" fill="#FFFFFF" />
+          <circle cx="71" cy="61" r="5.5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+          <circle cx="70.5" cy="61" r="2.8" fill="#0F172A" />
+          <circle cx="69" cy="59.5" r="1" fill="#FFFFFF" />
           <path
-            d="M51 74C54 78.5 66 78.5 69 74"
+            d="M52 72C55 76.5 65 76.5 68 72"
             stroke="#0F172A"
             strokeWidth="3"
             strokeLinecap="round"

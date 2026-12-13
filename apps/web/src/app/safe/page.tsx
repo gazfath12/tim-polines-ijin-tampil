@@ -10,10 +10,10 @@ export default function SafeConfirmationPage() {
 
   return (
     <main className="min-h-screen w-full flex flex-col items-center justify-center bg-gradient-to-b from-stage-3-container via-light-surface to-light-surface px-5 py-10">
-      <div className="w-full max-w-md flex flex-col items-center gap-6">
+      <div className="w-full max-w-md flex flex-col items-center gap-8">
         <section className="flex flex-col items-center gap-4">
           <div className="relative rounded-[20px] border border-stage-3/30 bg-light-surface p-5 text-center shadow-sm">
-            <p className="text-base text-light-on-surface">
+            <p className="text-base font-medium text-light-on-surface">
               Syukurlah kamu selamat! Tetap di titik kumpul, ikuti arahan BPBD,
               dan waspada banjir lahar atau gempa susulan.
             </p>
@@ -22,16 +22,16 @@ export default function SafeConfirmationPage() {
               aria-hidden="true"
             />
           </div>
-          <PhanduMascot expression="relieved" size={148} />
+          <PhanduMascot expression="relieved" size={160} />
         </section>
 
         <a
           href={waHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full min-h-14 inline-flex items-center justify-center rounded-full bg-stage-3 px-6 py-4 text-sm font-bold text-on-stage-3 shadow-md hover:opacity-95"
+          className="w-full min-h-14 inline-flex items-center justify-center gap-2 rounded-full bg-stage-3 px-6 py-4 text-sm font-bold text-on-stage-3 shadow-md hover:opacity-95"
         >
-          Kirim Situasi ke Kontak Tepercaya (WhatsApp)
+          <span>Kirim Situasi ke Kontak Tepercaya</span>
         </a>
 
         <article className="w-full rounded-[20px] border border-light-outline-variant bg-light-surface p-6 text-center shadow-sm flex flex-col items-center gap-2">
@@ -41,9 +41,16 @@ export default function SafeConfirmationPage() {
           <p className="text-3xl font-extrabold text-on-stage-3-container tabular-nums">
             1.248 Orang
           </p>
-          <p className="text-xs font-semibold text-light-on-surface-variant">
-            Diperbarui 14:32 WIB
-          </p>
+          <div className="inline-flex items-center gap-1.5 text-light-on-surface-variant">
+            <span
+              role="status"
+              aria-label="Pembaruan langsung"
+              className="inline-block h-2.5 w-2.5 rounded-full bg-stage-3 animate-pulse"
+            />
+            <span className="text-xs font-semibold tabular-nums">
+              Diperbarui 14:32 WIB
+            </span>
+          </div>
         </article>
 
         <Link
