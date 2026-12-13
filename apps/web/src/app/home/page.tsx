@@ -19,6 +19,7 @@ import {
   isUuid,
 } from "@/lib/api";
 import { STAGES } from "@/lib/stages";
+import { subscribeToWebPush } from "@/lib/push";
 import { speakIndonesian, stopSpeech } from "@/lib/tts";
 import type {
   Coordinates,
@@ -360,6 +361,7 @@ export default function HomePage() {
     }
     const perm = await Notification.requestPermission();
     if (perm === "granted" && "serviceWorker" in navigator) {
+      void subscribeToWebPush();
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
         reg.showNotification("PHANDU — Notifikasi Siaga Aktif", {
@@ -559,6 +561,10 @@ export default function HomePage() {
     }
   }
 
+  function handleScrollPrev() {
+    scrollerRef.current?.scrollBy({ left: -180, behavior: "smooth" });
+  }
+
   function handleScrollNext() {
     scrollerRef.current?.scrollBy({ left: 180, behavior: "smooth" });
   }
@@ -627,7 +633,7 @@ export default function HomePage() {
           </Link>
 
           <Link
-            href="/"
+            href="/profile"
             aria-label="Profil pengguna"
             className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface text-light-on-surface border border-light-outline-variant shadow-sm hover:bg-light-surface-container-low"
           >
@@ -750,10 +756,25 @@ export default function HomePage() {
           ) : (
             <>
               <div className="relative">
+                {/* Round Arrow Button on the Left */}
+                <button
+                  type="button"
+                  onClick={handleScrollPrev}
+                  aria-label="Geser ke riwayat sebelumnya"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-light-surface border border-light-outline-variant shadow-md flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low active:scale-95 transition-transform z-10"
+                >
+                  <span
+                    className="material-symbols-outlined text-[18px]"
+                    aria-hidden="true"
+                  >
+                    chevron_left
+                  </span>
+                </button>
+
                 <div
                   ref={scrollerRef}
                   onScroll={handleScrollerScroll}
-                  className="flex flex-nowrap overflow-x-auto no-scrollbar gap-3 lg:gap-6 items-start pr-9 scroll-smooth"
+                  className="flex flex-nowrap overflow-x-auto no-scrollbar gap-3 lg:gap-6 items-start px-9 scroll-smooth"
                 >
                   {statusItems.map((item) => {
                     const isSelected = selectedId === item.id;
@@ -778,13 +799,13 @@ export default function HomePage() {
                         >
                           {item.dateLabel}
                         </span>
-                        <span className="text-[11px] lg:text-xs leading-tight text-light-on-surface-variant tabular-nums">
+                        <span className="w-full truncate text-[11px] lg:text-xs leading-tight text-light-on-surface-variant tabular-nums">
                           {item.timeLabel}
                         </span>
-                        <p className="text-xs lg:text-base leading-tight font-bold text-light-on-surface text-balance">
+                        <p className="w-full truncate text-xs lg:text-base leading-tight font-bold text-light-on-surface">
                           {item.locationTitle}
                         </p>
-                        <p className="text-[11px] lg:text-sm leading-tight text-light-on-surface-variant text-balance">
+                        <p className="line-clamp-2 text-[11px] lg:text-sm leading-tight text-light-on-surface-variant text-balance">
                           {item.statusDesc}
                         </p>
                       </button>
