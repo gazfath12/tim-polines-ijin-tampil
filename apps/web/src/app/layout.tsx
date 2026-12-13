@@ -51,6 +51,12 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakarta.variable} ${splineMono.variable} h-full antialiased`}
     >
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
+        />
+      </head>
       <body
         suppressHydrationWarning
         className="min-h-full flex flex-col bg-light-background text-light-on-background"

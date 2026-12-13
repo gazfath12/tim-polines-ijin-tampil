@@ -47,7 +47,9 @@ function MapContent() {
               aria-label="Kembali ke Beranda"
               className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface text-light-on-surface shadow-sm hover:bg-light-surface-container-low"
             >
-              ←
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                arrow_back
+              </span>
             </Link>
             <h1 className="text-base font-bold">Peta Bencana</h1>
           </div>
