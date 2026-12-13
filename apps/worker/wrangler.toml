@@ -9,10 +9,10 @@ crons = ["* * * * *"]
 # Cloudflare KV: MAGMA bearer token + login guard + quota counters.
 [[kv_namespaces]]
 binding = "MAGMA_CACHE"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "9bcb32ea3fac46888840e250bd3f0256"
 
 [vars]
-MAGMA_MODE = "mock"
+MAGMA_MODE = "live"
 MAGMA_API_BASE_URL = "https://vsi.esdm.go.id/data"
 AI_SIMPLIFIER_ENABLED = "false"
 STALE_AFTER_MINUTES = "30"
