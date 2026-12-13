@@ -46,35 +46,36 @@ export function PhanduMascot({
         className="w-full h-auto object-contain block"
       />
 
-      {/* Overlay mulut animasi sinkron TTS */}
+      {/* Overlay mulut animasi sinkron TTS (menutup mulut asli dengan patch warna wajah) */}
       {isSpeaking && (
-        <svg
-          viewBox="0 0 60 36"
+        <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[36.2%] top-[63.5%] w-[10.5%] h-auto -translate-x-1/2 -translate-y-1/2"
+          className="pointer-events-none absolute left-[36.2%] top-[67.5%] w-[12%] h-[9%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F25426] flex items-center justify-center"
         >
-          {activeFrame === 0 && (
-            <ellipse cx="30" cy="18" rx="18" ry="6" fill="#1C2A39" />
-          )}
-          {activeFrame === 1 && (
-            <>
-              <ellipse cx="30" cy="18" rx="19" ry="11" fill="#1C2A39" />
-              <ellipse cx="30" cy="24" rx="11" ry="5" fill="#EF6C6C" />
-            </>
-          )}
-          {activeFrame === 2 && (
-            <>
-              <ellipse cx="30" cy="18" rx="21" ry="15" fill="#1C2A39" />
-              <ellipse cx="30" cy="25" rx="12" ry="6" fill="#EF6C6C" />
-            </>
-          )}
-          {activeFrame === 3 && (
-            <>
-              <ellipse cx="30" cy="18" rx="16" ry="9" fill="#1C2A39" />
-              <ellipse cx="30" cy="23" rx="9" ry="4" fill="#EF6C6C" />
-            </>
-          )}
-        </svg>
+          <svg viewBox="0 0 60 36" className="w-full h-full">
+            {activeFrame === 0 && (
+              <ellipse cx="30" cy="18" rx="18" ry="6" fill="#1C2A39" />
+            )}
+            {activeFrame === 1 && (
+              <>
+                <ellipse cx="30" cy="18" rx="19" ry="11" fill="#1C2A39" />
+                <ellipse cx="30" cy="24" rx="11" ry="5" fill="#EF6C6C" />
+              </>
+            )}
+            {activeFrame === 2 && (
+              <>
+                <ellipse cx="30" cy="18" rx="21" ry="15" fill="#1C2A39" />
+                <ellipse cx="30" cy="25" rx="12" ry="6" fill="#EF6C6C" />
+              </>
+            )}
+            {activeFrame === 3 && (
+              <>
+                <ellipse cx="30" cy="18" rx="16" ry="9" fill="#1C2A39" />
+                <ellipse cx="30" cy="23" rx="9" ry="4" fill="#EF6C6C" />
+              </>
+            )}
+          </svg>
+        </div>
       )}
     </div>
   );

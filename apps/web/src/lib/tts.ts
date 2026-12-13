@@ -33,6 +33,11 @@ export function speakIndonesian(
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "id-ID";
   utterance.rate = 0.98;
+  const voices = window.speechSynthesis.getVoices();
+  const idVoice = voices.find((v) => v.lang.toLowerCase().startsWith("id"));
+  if (idVoice) {
+    utterance.voice = idVoice;
+  }
   utterance.onstart = () => callbacks?.onStart?.();
   utterance.onboundary = () => callbacks?.onBoundary?.();
   utterance.onend = () => callbacks?.onEnd?.();

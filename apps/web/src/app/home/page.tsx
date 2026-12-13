@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Attribution } from "@/components/Attribution";
 import { PhanduMascot } from "@/components/PhanduMascot";
 import { STAGES } from "@/lib/stages";
@@ -115,6 +115,19 @@ export default function HomePage() {
   const [mouthPulse, setMouthPulse] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [scrollPct, setScrollPct] = useState(0);
+  const hasGreetedRef = useRef(false);
+
+  // Auto-sapa pada sentuhan pertama di halaman agar interaktif tanpa user harus menekan tombol khusus
+  useEffect(() => {
+    function handleFirstInteraction() {
+      if (hasGreetedRef.current || muted) return;
+      hasGreetedRef.current = true;
+      speakWithSync(PHANDU_CYCLE[0].text);
+    }
+    window.addEventListener("pointerdown", handleFirstInteraction, { once: true });
+    return () => window.removeEventListener("pointerdown", handleFirstInteraction);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function speakWithSync(text: string) {
     speakIndonesian(text, muted, {
