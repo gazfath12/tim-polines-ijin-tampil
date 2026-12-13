@@ -89,8 +89,9 @@ const STATUS_ITEMS: StatusCardItem[] = [
   },
 ];
 
-const ONBOARDING_TEXT =
-  "Halo! Selamat datang di PHANDU. Saya akan memandu kamu saat bencana: ketuk kartu status di bawah untuk mendengar informasi wilayah, buka ikon peta di atas untuk melihat zona bahaya dan titik kumpul terdekat, dan tekan tombol darurat jika ada peringatan evakuasi.";
+function buildOnboardingText(name: string): string {
+  return `Halo ${name}! Selamat datang di aplikasi PHANDU, Teman Siaga Panduan Saat Bencana. Saya akan kenalkan fiturnya: ikon Peta di atas untuk melihat zona bahaya dan titik kumpul terdekat, ikon Profil untuk data diri dan kontak daruratmu, serta kartu Status Terkini di bawah yang bisa kamu geser dan ketuk untuk mendengar info bencana tiap wilayah. Jika peringatan darurat aktif, ikuti arahan evakuasi dan tekan Saya Sudah Aman.`;
+}
 
 const RETURNING_SUMMARY_TEXT =
   "Halo! Saat ini terpantau beberapa wilayah bencana aktif: Pesisir Contoh A (Tsunami), Gunung Contoh B (Awas), dan Gunung Contoh C (Siaga ↑). Ketuk kartu di bawah untuk mendengar detail tiap wilayah.";
@@ -111,6 +112,7 @@ const PHANDU_CYCLE: Array<{ expression: PhanduExpression; text: string }> = [
 ];
 
 export default function HomePage() {
+  const [userName, setUserName] = useState("Warga Siaga");
   const [isOffline, setIsOffline] = useState(false);
   const [muted, setMuted] = useState(false);
   const [selectedId, setSelectedId] = useState<string>("gunung-c");
@@ -123,15 +125,22 @@ export default function HomePage() {
   const [scrollPct, setScrollPct] = useState(0);
   const hasGreetedRef = useRef(false);
 
-  // Cek apakah kunjungan pertama setelah login (panduan cara pakai) atau kunjungan ke-2+ (ringkasan wilayah bencana)
+  // Cek nama pengguna & apakah kunjungan pertama setelah login (panduan fitur) atau kunjungan ke-2+ (ringkasan wilayah bencana)
   useEffect(() => {
+    const storedName =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("phandu_user_name") || "Warga Siaga"
+        : "Warga Siaga";
+    setUserName(storedName);
+
     const isReturning =
       typeof window !== "undefined" &&
       window.localStorage.getItem("phandu_onboarded") === "1";
 
-    const initialText = isReturning ? RETURNING_SUMMARY_TEXT : ONBOARDING_TEXT;
+    const onboardingMsg = buildOnboardingText(storedName);
+    const initialText = isReturning ? RETURNING_SUMMARY_TEXT : onboardingMsg;
     if (!isReturning) {
-      setCustomBubbleText(ONBOARDING_TEXT);
+      setCustomBubbleText(onboardingMsg);
       setExpression("idle");
       if (typeof window !== "undefined") {
         window.localStorage.setItem("phandu_onboarded", "1");
@@ -253,7 +262,7 @@ export default function HomePage() {
         {/* Page Heading */}
         <div className="flex flex-col gap-0.5 min-w-0">
           <h1 className="text-[22px] lg:text-[28px] leading-[28px] lg:leading-[34px] font-bold tracking-[-0.2px] text-light-on-surface truncate">
-            Hai, Warga Siaga
+            Hai, {userName}
           </h1>
           <p className="text-sm lg:text-base text-light-on-surface-variant">
             Pantau status bencana di sekitarmu

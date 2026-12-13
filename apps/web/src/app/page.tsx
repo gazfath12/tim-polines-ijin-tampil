@@ -62,6 +62,12 @@ export default function WelcomeAuthPage() {
       return;
     }
     setErrorMsg(null);
+    if (typeof window !== "undefined") {
+      const existingName = window.localStorage.getItem("phandu_user_name");
+      if (!existingName) {
+        window.localStorage.setItem("phandu_user_name", loginPhone.trim());
+      }
+    }
     router.push("/home");
   }
 
@@ -82,6 +88,12 @@ export default function WelcomeAuthPage() {
       return;
     }
     setErrorMsg(null);
+    if (typeof window !== "undefined") {
+      const existingName = window.localStorage.getItem("phandu_user_name");
+      if (!existingName) {
+        window.localStorage.setItem("phandu_user_name", loginPhone.trim());
+      }
+    }
     router.push("/home");
   }
 
