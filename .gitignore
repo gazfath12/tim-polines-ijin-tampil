@@ -25,3 +25,4 @@ references/*Kredensial*
 # Supabase CLI link/config state (contains project refs)
 supabase/.temp/
 supabase/.branches/
+apps/worker/.wrangler/

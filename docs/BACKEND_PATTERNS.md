@@ -29,6 +29,11 @@ SELECT * FROM check_user_hazard_zones(:lng, :lat);
 - RPC memakai `coalesce(disaster_events.epicentre_or_peak, volcanoes.location)` karena
   payload live `volcano/list/status-date` tidak membawa koordinat; worker juga mengisi
   koordinat dari tabel `volcanoes` saat sync.
+- Payload live `volcano/list/status-date` berbentuk grouped per level:
+  `{ url, latest: [{ level, status, jumlah, daftar_gunungapi: [{ name, date }] }] }`.
+  Worker menormalkan `daftar_gunungapi[].name` lalu mencari `ga_code`/koordinat/wilayah di tabel
+  `volcanoes`. Tabel ini wajib terisi (jalankan `scripts/inject-volcanoes.sh`) sebelum sync live;
+  bila kosong, sync gagal cepat alih-alih menulis event tanpa koordinat.
 - Baris gempa bumi dibatasi `synced_at >= now() - interval '24 hours'` agar analisis lama
   tidak memicu popup; gunung api tetap tampil karena level adalah state persisten.
 

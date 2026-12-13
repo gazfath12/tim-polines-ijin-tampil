@@ -10,7 +10,7 @@ import {
 import type {
   EarthquakeLatestData,
   EarthquakeLatestResponse,
-  VolcanoStatusDateResponse,
+  VolcanoStatusDatePayload,
   VolcanoStatusItem,
 } from "./magmaTypes.js";
 import {
@@ -122,26 +122,107 @@ export function resolveVolcanoCoordinates(
   };
 }
 
-async function loadVolcanoCoordinates(
+export interface VolcanoReference extends VolcanoCoordinates {
+  ga_code: string;
+  name: string;
+  province_name: string | null;
+  regency_name: string | null;
+}
+
+export interface VolcanoReferenceMaps {
+  byCode: Map<string, VolcanoCoordinates>;
+  byName: Map<string, VolcanoReference>;
+}
+
+export function normalizeVolcanoName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+async function loadVolcanoReferences(
   supabase: SupabaseClient,
-): Promise<Map<string, VolcanoCoordinates>> {
+): Promise<VolcanoReferenceMaps> {
   const { data, error } = await supabase
     .from("volcanoes")
-    .select("ga_code, latitude, longitude");
+    .select("ga_code, name, province_name, regency_name, latitude, longitude");
 
   if (error) {
-    console.error(`failed to read volcano coordinates: ${error.message}`);
-    return new Map();
+    console.error(`failed to read volcano references: ${error.message}`);
+    return { byCode: new Map(), byName: new Map() };
   }
 
-  const references = new Map<string, VolcanoCoordinates>();
+  const byCode = new Map<string, VolcanoCoordinates>();
+  const byName = new Map<string, VolcanoReference>();
   for (const row of data ?? []) {
-    references.set(row.ga_code as string, {
+    const code = row.ga_code as string;
+    const coordinates = {
       latitude: toNumber(row.latitude as number | null),
       longitude: toNumber(row.longitude as number | null),
-    });
+    };
+    byCode.set(code, coordinates);
+    const name = typeof row.name === "string" ? row.name : "";
+    if (name) {
+      byName.set(normalizeVolcanoName(name), {
+        ga_code: code,
+        name,
+        province_name: (row.province_name as string | null) ?? null,
+        regency_name: (row.regency_name as string | null) ?? null,
+        ...coordinates,
+      });
+    }
   }
-  return references;
+  return { byCode, byName };
+}
+
+export interface NormalizedVolcanoStatuses {
+  items: VolcanoStatusItem[];
+  missingNames: string[];
+}
+
+export function normalizeVolcanoStatusResponse(
+  response: VolcanoStatusDatePayload,
+  referencesByName: Map<string, VolcanoReference>,
+): NormalizedVolcanoStatuses {
+  if (Array.isArray(response)) {
+    return { items: response, missingNames: [] };
+  }
+
+  if (Array.isArray(response.data) && response.data.length > 0) {
+    return { items: response.data, missingNames: [] };
+  }
+
+  if (Array.isArray(response.latest)) {
+    const items: VolcanoStatusItem[] = [];
+    const missingNames: string[] = [];
+
+    for (const group of response.latest) {
+      const level = normalizeLevel(group.level);
+      if (level === null) continue;
+
+      for (const entry of group.daftar_gunungapi ?? []) {
+        const name = typeof entry?.name === "string" ? entry.name : "";
+        const reference = referencesByName.get(normalizeVolcanoName(name));
+        if (!reference) {
+          if (name) missingNames.push(name);
+          continue;
+        }
+
+        items.push({
+          ga_code: reference.ga_code,
+          ga_nama_gapi: reference.name,
+          ga_kab_gapi: reference.regency_name ?? undefined,
+          ga_prov_gapi: reference.province_name ?? undefined,
+          ga_lat_gapi: reference.latitude ?? undefined,
+          ga_lon_gapi: reference.longitude ?? undefined,
+          ga_status: level,
+          since: entry.date ? { date: entry.date } : undefined,
+        });
+      }
+    }
+
+    return { items, missingNames };
+  }
+
+  throw new Error("Unexpected volcano/list/status-date response shape");
 }
 
 function regionLabel(item: VolcanoStatusItem): string {
@@ -203,7 +284,7 @@ async function syncVolcanoes(
   deps: SyncDeps,
 ): Promise<void> {
   try {
-    const response = await fetchMagmaJson<VolcanoStatusDateResponse>(
+    const response = await fetchMagmaJson<VolcanoStatusDatePayload>(
       env,
       MAGMA_PATHS.volcanoStatusDate,
       toMagmaDeps(deps),
@@ -214,10 +295,30 @@ async function syncVolcanoes(
       return;
     }
 
-    const references = await loadVolcanoCoordinates(supabase);
+    const references = await loadVolcanoReferences(supabase);
+    const grouped = !Array.isArray(response) && Array.isArray(response.latest);
+    if (grouped && references.byName.size === 0) {
+      throw new Error(
+        "volcanoes table is empty; run scripts/inject-volcanoes.sh before live sync",
+      );
+    }
 
-    for (const item of response.data ?? []) {
-      await upsertVolcano(supabase, item, syncedAt, references);
+    const { items, missingNames } = normalizeVolcanoStatusResponse(
+      response,
+      references.byName,
+    );
+
+    if (missingNames.length > 0) {
+      console.warn(
+        `status-date names missing from volcanoes (${missingNames.length}): ${missingNames.slice(0, 10).join(", ")}`,
+      );
+    }
+    if (items.length === 0) {
+      throw new Error("No volcano statuses normalized from MAGMA response");
+    }
+
+    for (const item of items) {
+      await upsertVolcano(supabase, item, syncedAt, references.byCode);
     }
 
     await logSync(supabase, "volcano/list/status-date", "SUCCESS", syncedAt);

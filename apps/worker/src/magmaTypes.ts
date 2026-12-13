@@ -10,10 +10,26 @@ export interface VolcanoStatusItem {
   since?: { date?: string };
 }
 
+export interface VolcanoStatusGroupEntry {
+  name: string;
+  date?: string;
+}
+
+export interface VolcanoStatusGroup {
+  level: number;
+  status?: string;
+  jumlah?: number;
+  daftar_gunungapi?: VolcanoStatusGroupEntry[];
+}
+
 export interface VolcanoStatusDateResponse {
   success?: boolean;
   data?: VolcanoStatusItem[];
+  latest?: VolcanoStatusGroup[];
+  url?: string;
 }
+
+export type VolcanoStatusDatePayload = VolcanoStatusDateResponse | VolcanoStatusItem[];
 
 export interface EarthquakeLatestData {
   id?: string | number;
