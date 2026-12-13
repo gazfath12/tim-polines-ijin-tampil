@@ -11,8 +11,13 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 export function createApp(): Express {
   const app = express();
 
+  const helmetFn =
+    (helmet as unknown as { default?: typeof helmet }).default ?? helmet;
+  const pinoHttpFn =
+    (pinoHttp as unknown as { default?: typeof pinoHttp }).default ?? pinoHttp;
+
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use((helmetFn as unknown as () => express.RequestHandler)());
   app.use(
     cors({
       origin: env.FRONTEND_URL,
@@ -22,7 +27,9 @@ export function createApp(): Express {
   );
   app.use(express.json({ limit: "100kb" }));
   app.use(
-    pinoHttp({
+    (
+      pinoHttpFn as unknown as (opts: Record<string, unknown>) => express.RequestHandler
+    )({
       logger,
       redact: ["req.headers.authorization", "req.headers.cookie"],
       autoLogging: env.NODE_ENV !== "test",
