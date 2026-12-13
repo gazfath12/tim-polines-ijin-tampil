@@ -1,0 +1,240 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Attribution } from "@/components/Attribution";
+import { PhanduMascot } from "@/components/PhanduMascot";
+import { STAGE_LIST, STAGES } from "@/lib/stages";
+import { speakIndonesian, stopSpeech } from "@/lib/tts";
+import type { DisasterCardSummary, PhanduExpression, StageCode } from "@/types/phandu";
+
+const MOCK_CARDS: DisasterCardSummary[] = [
+  {
+    id: "merapi",
+    category: "VOLCANO",
+    title: "Gunung Merapi",
+    region: "DI Yogyakarta - Sleman",
+    stageCode: "STAGE_4",
+    statusLabel: "Waspada (Level II) ↑ Naik dari Normal",
+    ttsScript:
+      "Gunung Merapi di Sleman berstatus Waspada Level 2. Tetap tenang dan pantau arahan resmi PVMBG.",
+    updatedAtWib: "14:30 WIB",
+  },
+  {
+    id: "gempa-gk",
+    category: "EARTHQUAKE",
+    title: "Gempa M 5.2, Gunungkidul, kedalaman 10 km",
+    region: "DI Yogyakarta - Gunungkidul",
+    stageCode: "STAGE_1",
+    statusLabel: "≈ Tidak Berpotensi Tsunami",
+    ttsScript:
+      "Gempa magnitudo 5 koma 2 terjadi di Gunungkidul, kedalaman 10 kilometer, tidak berpotensi tsunami.",
+    updatedAtWib: "14:15 WIB",
+  },
+];
+
+const PHANDU_CYCLE: Array<{ expression: PhanduExpression; text: string }> = [
+  {
+    expression: "informing",
+    text: "Halo! Gunung Merapi saat ini berstatus Waspada. Tetap tenang dan pantau informasi resmi ya.",
+  },
+  {
+    expression: "idle",
+    text: "Siapkan tas siaga berisi dokumen penting, obat, air minum, dan senter di tempat yang mudah diraih.",
+  },
+  {
+    expression: "alert",
+    text: "Jika peringatan darurat aktif, segera menuju titik kumpul aman dan tekan Saya Sudah Aman setelah tiba.",
+  },
+];
+
+export default function HomePage() {
+  const [isOffline, setIsOffline] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [activeStage, setActiveStage] = useState<StageCode>("STAGE_4");
+  const [cycleIndex, setCycleIndex] = useState(0);
+  const [bubbleText, setBubbleText] = useState(PHANDU_CYCLE[0].text);
+  const [expression, setExpression] = useState<PhanduExpression>("informing");
+
+  function handlePhanduTap() {
+    const nextIdx = (cycleIndex + 1) % PHANDU_CYCLE.length;
+    setCycleIndex(nextIdx);
+    const nextState = PHANDU_CYCLE[nextIdx];
+    setExpression(nextState.expression);
+    setBubbleText(nextState.text);
+    speakIndonesian(nextState.text, muted);
+  }
+
+  function handleCardTap(card: DisasterCardSummary) {
+    setActiveStage(card.stageCode);
+    setExpression(STAGES[card.stageCode].expression);
+    setBubbleText(card.ttsScript);
+    speakIndonesian(card.ttsScript, muted);
+  }
+
+  function handleToggleMute() {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (nextMuted) {
+      stopSpeech();
+    }
+  }
+
+  return (
+    <div className="min-h-screen w-full max-w-5xl mx-auto flex flex-col justify-between px-5 py-5 gap-6">
+      <header className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setIsOffline((prev) => !prev)}
+          className={`inline-flex items-center gap-2 min-h-12 px-4 rounded-full text-xs font-semibold shadow-sm ${
+            isOffline
+              ? "bg-light-surface-container text-light-on-surface-variant"
+              : "bg-stage-3-container text-on-stage-3-container"
+          }`}
+        >
+          {!isOffline ? (
+            <span className="h-2 w-2 rounded-full bg-stage-3" aria-hidden="true" />
+          ) : null}
+          <span>{isOffline ? "Offline Data Lama" : "Live"}</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/emergency?demo=1"
+            className="inline-flex items-center min-h-12 px-3.5 rounded-full bg-stage-4 text-on-stage-4 text-xs font-bold shadow-sm hover:opacity-90"
+          >
+            [SIMULASI DEMO]
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            aria-label={muted ? "Aktifkan suara Phandu" : "Bisukan suara Phandu"}
+            className="inline-flex items-center justify-center min-h-12 min-w-12 px-3 rounded-full border border-light-outline-variant bg-light-surface text-xs font-semibold shadow-sm"
+          >
+            {muted ? "Bisukan" : "Suara"}
+          </button>
+
+          <Link
+            href="/map"
+            aria-label="Buka Peta Satelit"
+            className="inline-flex items-center justify-center min-h-12 px-4 rounded-full border border-light-outline-variant bg-light-surface text-xs font-bold shadow-sm"
+          >
+            Peta
+          </Link>
+
+          <Link
+            href="/"
+            aria-label="Profil dan Akun"
+            className="inline-flex items-center justify-center min-h-12 px-4 rounded-full border border-light-outline-variant bg-light-surface text-xs font-bold shadow-sm"
+          >
+            Profil
+          </Link>
+        </div>
+      </header>
+
+      <main className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <section className="lg:col-span-5 flex flex-col items-center gap-4">
+          <div
+            aria-live="polite"
+            className="relative max-w-sm rounded-[20px] border border-light-outline-variant bg-light-surface p-5 shadow-sm"
+          >
+            <p className="text-sm lg:text-base text-light-on-surface">
+              {bubbleText}
+            </p>
+            <div
+              className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 h-5 w-5 rotate-45 border-b border-r border-light-outline-variant bg-light-surface"
+              aria-hidden="true"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handlePhanduTap}
+            className="flex flex-col items-center gap-2 rounded-[20px] p-2 active:scale-95 transition-transform"
+          >
+            <PhanduMascot expression={expression} size={156} />
+            <span className="text-xs font-semibold text-light-on-surface-variant">
+              Ketuk Phandu untuk bicara
+            </span>
+          </button>
+        </section>
+
+        <section className="lg:col-span-7 flex flex-col gap-6">
+          <div
+            aria-label="Matriks 8 Stage Kondisi Bencana"
+            className="grid grid-cols-4 sm:grid-cols-8 gap-2 justify-items-center"
+          >
+            {STAGE_LIST.map((stage) => {
+              const isActive = stage.code === activeStage;
+              return (
+                <button
+                  key={stage.code}
+                  type="button"
+                  onClick={() => {
+                    setActiveStage(stage.code);
+                    setExpression(stage.expression);
+                    setBubbleText(stage.label);
+                    speakIndonesian(stage.label, muted);
+                  }}
+                  className="flex flex-col items-center gap-1 min-h-12 min-w-12"
+                  aria-label={stage.label}
+                >
+                  <span
+                    className={`inline-flex items-center justify-center rounded-full font-bold shadow-sm ${
+                      stage.bgClass
+                    } ${stage.textClass} ${
+                      isActive
+                        ? `h-12 w-12 text-base ring-4 ${stage.ringClass}`
+                        : "h-10 w-10 text-xs"
+                    }`}
+                  >
+                    {stage.symbol}
+                  </span>
+                  <span className="text-[11px] font-semibold text-light-on-surface-variant">
+                    {stage.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {MOCK_CARDS.map((card) => {
+              const stage = STAGES[card.stageCode];
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => handleCardTap(card)}
+                  className="w-full text-left rounded-[20px] border border-light-outline-variant bg-light-surface p-5 shadow-sm hover:bg-light-surface-container-low transition-colors flex items-center justify-between gap-4 min-h-12"
+                >
+                  <div className="flex flex-col gap-2">
+                    <div>
+                      <h2 className="text-base lg:text-lg font-bold text-light-on-surface">
+                        {card.title}
+                      </h2>
+                      <p className="text-sm text-light-on-surface-variant">
+                        {card.region}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center self-start rounded-full px-3 py-1 text-xs font-semibold ${stage.containerBgClass} ${stage.containerTextClass}`}
+                    >
+                      {card.statusLabel}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-light-secondary shrink-0">
+                    Dengar TTS →
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Attribution updatedAt="14:30 WIB" isStale={isOffline} />
+        </section>
+      </main>
+    </div>
+  );
+}

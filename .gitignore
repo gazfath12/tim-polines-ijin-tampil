@@ -1,0 +1,22 @@
+node_modules/
+vendor/
+.next/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.dev.vars
+*.log
+apps/api/storage/logs/*.log
+apps/api/storage/framework/cache/*
+apps/api/storage/framework/sessions/*
+apps/api/storage/framework/views/*
+*.keystore
+*.jks
+.DS_Store
+
+# Dokumen kredensial (PDF/email) JANGAN pernah di-commit
+references/*.pdf
+references/*kredensial*
+references/*Kredensial*

@@ -1,0 +1,26 @@
+"use client";
+
+export function stopSpeech(): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return;
+  }
+  window.speechSynthesis.cancel();
+}
+
+export function speakIndonesian(text: string, muted: boolean): void {
+  if (
+    muted ||
+    typeof window === "undefined" ||
+    !("speechSynthesis" in window)
+  ) {
+    return;
+  }
+
+  // Hentikan audio sebelumnya agar suara tidak pernah bertumpuk
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "id-ID";
+  utterance.rate = 0.98;
+  window.speechSynthesis.speak(utterance);
+}

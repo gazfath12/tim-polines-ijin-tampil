@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "AGENTS.md",
+    "PRD.md",
+    "docs/ARCHITECTURE.md",
+    "docs/FEATURES.md",
+    "docs/MAGMA_API.md",
+    "docs/BACKEND_PATTERNS.md",
+    "docs/UI_UX.md",
+    "docs/AGENT_WORKFLOW.md"
+  ]
+}

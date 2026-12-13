@@ -1,0 +1,9 @@
+---
+description: Aturan API & Worker PHANDU (Express.js + Cloudflare Worker + Supabase)
+globs: apps/api/**,apps/worker/**
+alwaysApply: false
+---
+
+- `apps/api` (Express.js + TypeScript): Auth (7 field, AES-256-GCM NIK + SHA-256 `nik_hash`, bcrypt, JWT 30 hari), `/homescreen`, `/locations/heartbeat` (RPC `check_user_hazard_zones`), `/evacuation/*`, `/stats/safe-count`, `/volunteer/rescue-feed`, `/demo/trigger-disaster`.
+- `apps/worker` (Cloudflare Worker Cron `* * * * *`): satu-satunya modul yang boleh memanggil `vsi.esdm.go.id`. Token cache di KV (`MAGMA_CACHE`, TTL 55m, maks 1 login/jam), 8-Stage mapper, TTS + fallback deterministik, dan sweep `process_expired_evacuations()` (`FOR UPDATE SKIP LOCKED`) → `UNCONFIRMED_NEED_RESCUE`.
+- Cek BOLA/IDOR pada `POST /api/v1/evacuation/:sessionId/confirm-safe`; jangan log NIK, password, atau secret.

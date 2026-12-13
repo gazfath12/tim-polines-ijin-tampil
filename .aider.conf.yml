@@ -1,0 +1,15 @@
+# Konfigurasi Aider — PHANDU
+# Sumber kebenaran aturan: AGENTS.md (menang jika ada konflik).
+# Jalankan `aider` dari root repo. File ini hanya menyuntikkan konteks wajib.
+
+read:
+  - AGENTS.md
+  - PRD.md
+  - docs/FEATURES.md
+  - docs/ARCHITECTURE.md
+  - docs/MAGMA_API.md
+  - docs/BACKEND_PATTERNS.md
+  - docs/UI_UX.md
+  - docs/AGENT_WORKFLOW.md
+
+conventions-file: AGENTS.md

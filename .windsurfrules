@@ -1,0 +1,10 @@
+# PHANDU — Windsurf rules (ringkas)
+
+Sumber kebenaran: `AGENTS.md`. Baca juga `PRD.md`, `docs/FEATURES.md`, `docs/ARCHITECTURE.md`,
+`docs/MAGMA_API.md`, `docs/BACKEND_PATTERNS.md`, `docs/UI_UX.md`.
+
+- Hanya `apps/api` (Laravel 12) yang boleh memanggil `vsi.esdm.go.id`; `apps/web` hanya memanggil `/api/v1/*`.
+- Jangan menulis secret/token/NIK mentah; simpan token MAGMA di Redis (maks 1 login/jam); tangani 401/403/429 sesuai `AGENTS.md`.
+- NIK terenkripsi AES-256 + `nik_hash`; geofencing PostGIS `ST_DWithin` lintas kabupaten; timeout 5m grace period → `UNCONFIRMED_NEED_RESCUE`.
+- Stack wajib: Next.js App Router + Tailwind + Leaflet + Rive/Lottie + TTS (`apps/web`), Laravel 12 + PostgreSQL/PostGIS + Redis (`apps/api`). Runtime open source.
+- Selesai = lint, typecheck, & test frontend/backend lulus.

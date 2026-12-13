@@ -1,0 +1,14 @@
+---
+description: Aturan web PHANDU (apps/web — Next.js App Router)
+globs: apps/web/**
+alwaysApply: false
+---
+
+- Next.js (App Router) + React + TypeScript strict + Tailwind CSS; 5 layar inti sesuai `PRD.md` §2.
+- PWA: Service Worker + `manifest.webmanifest` untuk shell, cache offline (`Offline Data Lama`), dan Web Push.
+- Peta: Leaflet.js + Esri World Imagery & Reference Hybrid Tiles + fallback cached tiles offline.
+- Web **tidak boleh** memanggil `vsi.esdm.go.id` dan tidak memegang secret MAGMA. Panggil `/api/v1/*` saja.
+- Homescreen zero-clutter: Header ringkas, Phandu + Bubble Chat sinkron TTS (`id-ID`), Baris 8 Stage (`STAGE_1`..`STAGE_8`), Kartu Bencana Aktif.
+- Klik kartu bencana wajib memanggil `window.speechSynthesis.cancel()` sebelum membacakan TTS baru; unlock AudioContext di tap awal.
+- GPS heartbeat dikirim tiap 45 detik saat sesi aktif; simpan cache profil terenkripsi lokal untuk sesi 30 hari.
+- Aksesibilitas: tombol ≥ 48×48px, kontras WCAG AA, simbol arah pada 8 Stage, `prefers-reduced-motion`, `<Attribution />`.

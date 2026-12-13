@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-spline-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-brand-navy: #0F2A4A;
+  --color-on-brand-navy: #FFFFFF;
+  --color-accent-teal: #14B8A6;
+  --color-on-accent-teal: #042F2E;
+
+  --color-stage-1: #8B5A2B;
+  --color-on-stage-1: #FFFFFF;
+  --color-stage-1-container: #F5EBE0;
+  --color-on-stage-1-container: #5C3A1B;
+
+  --color-stage-2: #1D4ED8;
+  --color-on-stage-2: #FFFFFF;
+  --color-stage-2-container: #DBEAFE;
+  --color-on-stage-2-container: #1E3A8A;
+
+  --color-stage-3: #16A34A;
+  --color-on-stage-3: #FFFFFF;
+  --color-stage-3-container: #DCFCE7;
+  --color-on-stage-3-container: #14532D;
+
+  --color-stage-4: #EAB308;
+  --color-on-stage-4: #0F172A;
+  --color-stage-4-container: #FEF9C3;
+  --color-on-stage-4-container: #713F12;
+
+  --color-stage-5: #CA8A04;
+  --color-on-stage-5: #0F172A;
+  --color-stage-5-container: #FEF08A;
+  --color-on-stage-5-container: #713F12;
+
+  --color-stage-6: #F97316;
+  --color-on-stage-6: #0F172A;
+  --color-stage-6-container: #FFEDD5;
+  --color-on-stage-6-container: #7C2D12;
+
+  --color-stage-7: #EA580C;
+  --color-on-stage-7: #FFFFFF;
+  --color-stage-7-container: #FED7AA;
+  --color-on-stage-7-container: #7C2D12;
+
+  --color-stage-8: #DC2626;
+  --color-on-stage-8: #FFFFFF;
+  --color-stage-8-container: #FEE2E2;
+  --color-on-stage-8-container: #7F1D1D;
+
+  --color-emergency-dark: #7F1D1D;
+  --color-on-emergency-dark: #FFFFFF;
+  --color-emergency-void: #0F0A0A;
+  --color-on-emergency-void: #FFFFFF;
+
+  --color-light-primary: #0F2A4A;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-secondary: #0F766E;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-background: #F8FAFC;
+  --color-light-on-background: #0F172A;
+  --color-light-surface: #FFFFFF;
+  --color-light-on-surface: #0F172A;
+  --color-light-surface-container-low: #F1F5F9;
+  --color-light-surface-container: #E2E8F0;
+  --color-light-on-surface-variant: #475569;
+  --color-light-outline: #64748B;
+  --color-light-outline-variant: #CBD5E1;
+
+  --radius-card: 20px;
+  --radius-pill: 999px;
+}
+
+body {
+  background-color: var(--color-light-background);
+  color: var(--color-light-on-background);
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
