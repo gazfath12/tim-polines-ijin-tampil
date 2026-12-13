@@ -23,7 +23,8 @@ import type {
 } from "@/types/phandu";
 
 const RAW_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:4000";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
+  "https://phandu.talularp.my.id";
 
 export const TOKEN_STORAGE_KEY = "phandu_token";
 export const USER_STORAGE_KEY = "phandu_user";

@@ -3,7 +3,8 @@
 import { getAuthToken } from "@/lib/api";
 
 const RAW_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:4000";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
+  "https://phandu.talularp.my.id";
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || "";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
