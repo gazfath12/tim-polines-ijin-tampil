@@ -111,8 +111,18 @@ export default function HomePage() {
   const [cycleIndex, setCycleIndex] = useState(0);
   const [customBubbleText, setCustomBubbleText] = useState<string | null>(null);
   const [expression, setExpression] = useState<PhanduExpression>("informing");
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [mouthPulse, setMouthPulse] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [scrollPct, setScrollPct] = useState(0);
+
+  function speakWithSync(text: string) {
+    speakIndonesian(text, muted, {
+      onStart: () => setIsSpeaking(true),
+      onBoundary: () => setMouthPulse((p) => p + 1),
+      onEnd: () => setIsSpeaking(false),
+    });
+  }
 
   function handlePhanduTap() {
     const nextIdx = (cycleIndex + 1) % PHANDU_CYCLE.length;
@@ -120,14 +130,14 @@ export default function HomePage() {
     const nextState = PHANDU_CYCLE[nextIdx];
     setExpression(nextState.expression);
     setCustomBubbleText(nextIdx === 0 ? null : nextState.text);
-    speakIndonesian(nextState.text, muted);
+    speakWithSync(nextState.text);
   }
 
   function handleCardTap(item: StatusCardItem) {
     setSelectedId(item.id);
     setExpression(STAGES[item.stageCode].expression);
     setCustomBubbleText(item.id === "gunung-c" ? null : item.ttsScript);
-    speakIndonesian(item.ttsScript, muted);
+    speakWithSync(item.ttsScript);
   }
 
   function handleToggleMute() {
@@ -135,6 +145,7 @@ export default function HomePage() {
     setMuted(nextMuted);
     if (nextMuted) {
       stopSpeech();
+      setIsSpeaking(false);
     }
   }
 
@@ -258,6 +269,8 @@ export default function HomePage() {
             <PhanduMascot
               expression={expression}
               size={224}
+              isSpeaking={isSpeaking}
+              mouthPulse={mouthPulse}
               className="w-52 lg:w-64"
             />
           </button>
