@@ -81,3 +81,26 @@ Untuk memperoleh token resmi (hanya lead backend, maks 1x/jam), lihat [`scripts/
 | [`docs/PANITIA_QA.md`](docs/PANITIA_QA.md) | Catatan jawaban resmi panitia |
 | [`SETUP_AGENT.md`](SETUP_AGENT.md) | Panduan setup tim & eksekusi prompt |
 | [`references/MAGMA_API_Summary.md`](references/MAGMA_API_Summary.md) | Katalog lengkap 44 request MAGMA Open API v2 |
+
+---
+
+## Demonstrasi Aplikasi & Peta Bahan Pengumpulan (Hackathon)
+
+- **URL Aplikasi Live (PWA):** https://phandu.waraz.my.id/
+- **API Healthcheck:** https://phandu.talularp.my.id/health
+- **Repository Kode Sumber:** https://github.com/gazfath12/tim-polines-ijin-tampil
+
+### Panduan Singkat Demonstrasi Interaktif (1–2 Menit)
+1. Buka **https://phandu.waraz.my.id/** → Daftar akun baru (atau Login) untuk masuk ke Beranda (`/home`).
+2. Di **Beranda (`/home`)**, ketuk karakter **Phandu** atau kartu **Status terkini** (8 Stage `STAGE_1`–`STAGE_8`) untuk mendengarkan pembacaan status bencana berbasis **Web Speech API (`id-ID`)** yang sinkron dengan *Bubble Chat*.
+3. Ketuk ikon **Peta** di kanan atas (`/map`) untuk melihat posisi pengguna terhadap gunung api aktif, radius KRB/zona bahaya, dan titik kumpul evakuasi.
+4. Kembali ke `/home` dan tekan tombol **`[SIMULASI DEMO] Peringatan Darurat`** untuk mencoba alur **Popup Darurat (`/emergency`)** (timer evakuasi + GPS heartbeat) lalu tekan **`SAYA AMAN`** untuk masuk ke **Layar Selamat (`/safe`)** dengan fitur 1-tap kirim pesan ke kontak darurat.
+
+### Lokasi Bahan Pengumpulan di Repository
+| Ketentuan | Lokasi di Repository |
+|---|---|
+| **1. Kode Sumber Aplikasi** | [`apps/web`](apps/web) (Frontend PWA), [`apps/api`](apps/api) (Core API), [`apps/worker`](apps/worker) (Cloudflare Worker & Poller MAGMA), [`apps/android-widget`](apps/android-widget) (Widget Android) |
+| **2. Aplikasi Dapat Dijalankan** | Live PWA: https://phandu.waraz.my.id/ (atau jalankan lokal sesuai bagian *Mulai Cepat* di atas) |
+| **3. Dokumentasi Singkat & Pemanfaatan MAGMA** | [`README.md`](README.md), [`PRD.md`](PRD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/MAGMA_API.md`](docs/MAGMA_API.md) |
+| **4. Demonstrasi Aplikasi** | Tutorial interaktif langsung di https://phandu.waraz.my.id/ (lihat *Panduan Singkat Demonstrasi Interaktif* di atas) |
+| **5. Komponen & Dependensi Open Source** | [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) (nama, versi, sumber, dan lisensi tiap paket) |
