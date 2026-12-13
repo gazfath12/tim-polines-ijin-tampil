@@ -1,9 +1,10 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { PhanduMascot } from "@/components/PhanduMascot";
+import { speakIndonesian } from "@/lib/tts";
 import {
   ApiClientError,
   apiForgotPassword,
@@ -78,6 +79,30 @@ export default function WelcomeAuthPage() {
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [showRegPw, setShowRegPw] = useState(false);
   const [showForgotPw, setShowForgotPw] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [mouthPulse, setMouthPulse] = useState(0);
+  const hasGreetedRef = useRef(false);
+
+  const WELCOME_TTS =
+    "Halo! Selamat datang di PHANDU, Teman Siaga dan Panduan Saat Bencana. Silakan masuk atau daftar akun untuk memantau status bencana di sekitarmu.";
+
+  function speakWelcome() {
+    speakIndonesian(WELCOME_TTS, false, {
+      onStart: () => setIsSpeaking(true),
+      onBoundary: () => setMouthPulse((p) => p + 1),
+      onEnd: () => setIsSpeaking(false),
+    });
+  }
+
+  useEffect(() => {
+    function handleFirstTap() {
+      if (hasGreetedRef.current) return;
+      hasGreetedRef.current = true;
+      speakWelcome();
+    }
+    window.addEventListener("pointerdown", handleFirstTap, { once: true });
+    return () => window.removeEventListener("pointerdown", handleFirstTap);
+  }, []);
 
   const [loginPhone, setLoginPhone] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -221,9 +246,19 @@ export default function WelcomeAuthPage() {
     <div className="min-h-screen w-full flex flex-col lg:grid lg:grid-cols-12 bg-gradient-to-b from-brand-navy via-brand-navy to-accent-teal lg:bg-none">
       {/* Brand + Calm Waving Phandu Mascot */}
       <header className="lg:col-span-5 lg:bg-gradient-to-b lg:from-brand-navy lg:via-brand-navy lg:to-accent-teal flex flex-col items-center justify-center pt-8 pb-6 px-5 lg:px-8 lg:py-10 text-center">
-        <div className="mb-3" aria-hidden="true">
-          <PhanduMascot expression="idle" size={148} />
-        </div>
+        <button
+          type="button"
+          onClick={speakWelcome}
+          aria-label="Ketuk Phandu untuk mendengar sambutan"
+          className="mb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal active:scale-95 transition-transform"
+        >
+          <PhanduMascot
+            expression="idle"
+            size={148}
+            isSpeaking={isSpeaking}
+            mouthPulse={mouthPulse}
+          />
+        </button>
         <h1 className="text-[30px] lg:text-[36px] leading-[36px] lg:leading-[42px] font-extrabold tracking-[-0.5px] text-on-brand-navy">
           PHANDU
         </h1>
