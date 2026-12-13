@@ -79,7 +79,7 @@ export default function EmergencyPopupPage() {
           <p className="text-base max-w-md">
             Jika tidak ada konfirmasi, data lokasi terakhir Anda akan dikirim
             otomatis ke relawan &amp; SAR dengan status{" "}
-            <code className="font-mono font-bold">UNCONFIRMED_NEED_RESCUE</code>.
+            <strong className="font-bold">Perlu Diselamatkan</strong>.
           </p>
         </main>
 
@@ -96,7 +96,7 @@ export default function EmergencyPopupPage() {
               role="status"
               className="w-full rounded-xl border border-stage-8 bg-stage-8-container px-4 py-2.5 text-center text-xs font-bold text-on-stage-8-container"
             >
-              Status Sesi: UNCONFIRMED_NEED_RESCUE — Lokasi terakhir diteruskan ke relawan/SAR.
+              Status Sesi: Perlu Diselamatkan — Lokasi terakhir diteruskan ke relawan/SAR.
             </div>
           )}
         </footer>

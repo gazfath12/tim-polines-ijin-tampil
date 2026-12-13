@@ -63,6 +63,7 @@ export default function WelcomeAuthPage() {
     }
     setErrorMsg(null);
     if (typeof window !== "undefined") {
+      window.localStorage.setItem("phandu_user_id", loginPhone.trim());
       const existingName = window.localStorage.getItem("phandu_user_name");
       if (!existingName) {
         window.localStorage.setItem("phandu_user_name", loginPhone.trim());
@@ -89,6 +90,7 @@ export default function WelcomeAuthPage() {
     }
     setErrorMsg(null);
     if (typeof window !== "undefined") {
+      window.localStorage.setItem("phandu_user_id", loginPhone.trim());
       const existingName = window.localStorage.getItem("phandu_user_name");
       if (!existingName) {
         window.localStorage.setItem("phandu_user_name", loginPhone.trim());

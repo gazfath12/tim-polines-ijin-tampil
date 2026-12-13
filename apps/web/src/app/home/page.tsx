@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Attribution } from "@/components/Attribution";
+import { OnboardingTour } from "@/components/OnboardingTour";
 import { PhanduMascot } from "@/components/PhanduMascot";
 import { STAGES } from "@/lib/stages";
 import { speakIndonesian, stopSpeech } from "@/lib/tts";
@@ -113,6 +114,7 @@ const PHANDU_CYCLE: Array<{ expression: PhanduExpression; text: string }> = [
 
 export default function HomePage() {
   const [userName, setUserName] = useState("Warga Siaga");
+  const [userId, setUserId] = useState("default");
   const [isOffline, setIsOffline] = useState(false);
   const [muted, setMuted] = useState(false);
   const [selectedId, setSelectedId] = useState<string>("gunung-c");
@@ -122,6 +124,9 @@ export default function HomePage() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [mouthPulse, setMouthPulse] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLElement>(null);
+  const mapBtnRef = useRef<HTMLAnchorElement>(null);
   const [scrollPct, setScrollPct] = useState(0);
   const hasGreetedRef = useRef(false);
   const [notifPerm, setNotifPerm] = useState<string>("default");
@@ -135,14 +140,16 @@ export default function HomePage() {
     if (typeof window !== "undefined" && "Notification" in window) {
       setNotifPerm(Notification.permission);
     }
+  }, []);
+
+  function startPermissionFlowIfNeeded() {
     if (
       typeof window !== "undefined" &&
       window.localStorage.getItem("phandu_permissions_prompted") !== "1"
     ) {
-      const t = window.setTimeout(() => setPermStep("location"), 900);
-      return () => window.clearTimeout(t);
+      setPermStep("location");
     }
-  }, []);
+  }
 
   useEffect(() => {
     function handleBeforeInstall(e: Event) {
@@ -204,6 +211,11 @@ export default function HomePage() {
         ? window.localStorage.getItem("phandu_user_name") || "Warga Siaga"
         : "Warga Siaga";
     setUserName(storedName);
+    const storedId =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("phandu_user_id") || storedName
+        : "default";
+    setUserId(storedId);
 
     const isReturning =
       typeof window !== "undefined" &&
@@ -314,6 +326,7 @@ export default function HomePage() {
           </button>
 
           <Link
+            ref={mapBtnRef}
             href="/map"
             aria-label="Buka Peta Bencana"
             className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface text-light-on-surface border border-light-outline-variant shadow-sm hover:bg-light-surface-container-low"
@@ -349,6 +362,7 @@ export default function HomePage() {
 
         {/* 3. Hero Card (#FDEDEA) */}
         <section
+          ref={heroRef}
           aria-label="Pesan Status Gunung Api"
           className="bg-[#FDEDEA] rounded-[20px] px-4 pt-4 pb-3 lg:px-8 lg:py-6 flex flex-col lg:flex-row-reverse items-center justify-center gap-3 lg:gap-8"
         >
@@ -400,6 +414,7 @@ export default function HomePage() {
 
         {/* 4. White Card: Status terkini (Horizontally Scrollable History List) */}
         <section
+          ref={statusRef}
           aria-label="Status terkini"
           className="bg-light-surface text-light-on-surface rounded-[20px] border border-light-outline-variant shadow-sm p-3.5 lg:p-6 flex flex-col gap-3 lg:gap-4"
         >
@@ -594,6 +609,30 @@ export default function HomePage() {
           </div>
         </div>
       )}
+      <OnboardingTour
+        storageKey={`phandu_hasSeenTour:${userId}`}
+        onComplete={startPermissionFlowIfNeeded}
+        steps={[
+          {
+            target: heroRef,
+            title: "Halo, aku Phandu! 👋",
+            text: "Aku akan bantu membacakan berita terkini tentang bencana di daerahmu dan di seluruh Indonesia.",
+          },
+          {
+            target: statusRef,
+            title: "Pantau kondisi terbaru",
+            text: "Di sini kamu bisa melihat dan memantau kondisi bencana di seluruh Indonesia. Datanya terus diperbarui. Geser untuk melihat riwayatnya.",
+            showMascot: true,
+          },
+          {
+            target: mapBtnRef,
+            title: "Lihat posisimu",
+            text: "Ketuk ikon peta ini untuk melihat lokasimu terhadap gunung-gunung yang ada di Indonesia.",
+            showMascot: true,
+            roundedFull: true,
+          },
+        ]}
+      />
     </div>
   );
 }
