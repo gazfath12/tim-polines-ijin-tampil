@@ -28,6 +28,7 @@ Verifikasi lisensi & isi versi persis dari lockfile (`pnpm-lock.yaml`) sebelum p
 | cors | 2.8.6 | https://github.com/expressjs/cors | MIT |
 | dotenv | 18.0.10 | https://github.com/motdotla/dotenv | BSD-2-Clause |
 | pino / pino-http | 10.4.0 / 11.0.0 | https://github.com/pinojs/pino | MIT |
+| web-push | 4.0.0 | https://github.com/web-push-libs/web-push | MIT |
 
 ## Edge (`apps/worker`) — Cloudflare Worker
 

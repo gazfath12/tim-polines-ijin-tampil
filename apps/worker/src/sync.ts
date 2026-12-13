@@ -89,22 +89,32 @@ async function logSync(
   }
 }
 
-async function getPreviousLevel(
+async function getPreviousLevels(
   supabase: SupabaseClient,
-  externalId: string,
-): Promise<number | null> {
+  externalIds: string[],
+): Promise<Map<string, number | null>> {
+  const previous = new Map<string, number | null>();
+  if (externalIds.length === 0) {
+    return previous;
+  }
+
   const { data, error } = await supabase
     .from("disaster_events")
-    .select("current_level")
-    .eq("magma_external_id", externalId)
-    .order("synced_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .select("magma_external_id, current_level")
+    .in("magma_external_id", externalIds);
 
   if (error) {
-    throw new Error(`Failed to read previous level for ${externalId}: ${error.message}`);
+    throw new Error(`Failed to read previous volcano levels: ${error.message}`);
   }
-  return levelNameToNumber(data?.current_level as string | undefined);
+
+  for (const row of data ?? []) {
+    const externalId = row.magma_external_id as string;
+    previous.set(
+      externalId,
+      levelNameToNumber(row.current_level as string | undefined),
+    );
+  }
+  return previous;
 }
 
 export interface VolcanoCoordinates {
@@ -232,48 +242,72 @@ function regionLabel(item: VolcanoStatusItem): string {
   return parts.length > 0 ? parts.join(", ") : "Indonesia";
 }
 
-async function upsertVolcano(
-  supabase: SupabaseClient,
+export function volcanoUpsertRow(
   item: VolcanoStatusItem,
   syncedAt: Date,
   references: Map<string, VolcanoCoordinates>,
-): Promise<void> {
-  const previousLevel = await getPreviousLevel(supabase, item.ga_code);
+  previousLevel: number | null,
+): Record<string, unknown> {
   const mapping = mapVolcanoStage(previousLevel, item.ga_status);
   const coordinates = resolveVolcanoCoordinates(
     item,
     references.get(item.ga_code) ?? null,
   );
 
-  const { error } = await supabase.from("disaster_events").upsert(
-    {
-      magma_external_id: item.ga_code,
-      category: "VOLCANO",
-      title: `Gunung ${item.ga_nama_gapi}`,
-      previous_level:
-        previousLevel !== null ? levelNumberToName(previousLevel) : null,
-      current_level: levelNumberToName(item.ga_status),
-      stage_code: mapping.code,
-      magnitude: null,
-      tsunami_potential: false,
-      hazard_radius_km: hazardRadiusForVolcano(item.ga_code, item.ga_status),
-      latitude: coordinates.latitude,
-      longitude: coordinates.longitude,
-      province_name: item.ga_prov_gapi ?? null,
-      regency_name: item.ga_kab_gapi ?? null,
-      simplified_tts_script: buildVolcanoTts({
-        name: item.ga_nama_gapi,
-        region: regionLabel(item),
-        level: item.ga_status,
-      }),
-      official_published_at: item.since?.date ?? null,
-      synced_at: syncedAt.toISOString(),
-    },
-    { onConflict: "magma_external_id" },
+  return {
+    magma_external_id: item.ga_code,
+    category: "VOLCANO",
+    title: `Gunung ${item.ga_nama_gapi}`,
+    previous_level:
+      previousLevel !== null ? levelNumberToName(previousLevel) : null,
+    current_level: levelNumberToName(item.ga_status),
+    stage_code: mapping.code,
+    magnitude: null,
+    tsunami_potential: false,
+    hazard_radius_km: hazardRadiusForVolcano(item.ga_code, item.ga_status),
+    latitude: coordinates.latitude,
+    longitude: coordinates.longitude,
+    province_name: item.ga_prov_gapi ?? null,
+    regency_name: item.ga_kab_gapi ?? null,
+    simplified_tts_script: buildVolcanoTts({
+      name: item.ga_nama_gapi,
+      region: regionLabel(item),
+      level: item.ga_status,
+    }),
+    official_published_at: item.since?.date ?? null,
+    synced_at: syncedAt.toISOString(),
+  };
+}
+
+async function upsertVolcanoes(
+  supabase: SupabaseClient,
+  items: VolcanoStatusItem[],
+  syncedAt: Date,
+  references: Map<string, VolcanoCoordinates>,
+): Promise<void> {
+  if (items.length === 0) {
+    return;
+  }
+
+  const previousLevels = await getPreviousLevels(
+    supabase,
+    items.map((item) => item.ga_code),
+  );
+  const rows = items.map((item) =>
+    volcanoUpsertRow(
+      item,
+      syncedAt,
+      references,
+      previousLevels.get(item.ga_code) ?? null,
+    ),
   );
 
+  const { error } = await supabase
+    .from("disaster_events")
+    .upsert(rows, { onConflict: "magma_external_id" });
+
   if (error) {
-    throw new Error(`Failed to upsert volcano ${item.ga_code}: ${error.message}`);
+    throw new Error(`Failed to upsert volcanoes: ${error.message}`);
   }
 }
 
@@ -317,9 +351,7 @@ async function syncVolcanoes(
       throw new Error("No volcano statuses normalized from MAGMA response");
     }
 
-    for (const item of items) {
-      await upsertVolcano(supabase, item, syncedAt, references.byCode);
-    }
+    await upsertVolcanoes(supabase, items, syncedAt, references.byCode);
 
     await logSync(supabase, "volcano/list/status-date", "SUCCESS", syncedAt);
   } catch (error) {

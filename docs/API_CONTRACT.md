@@ -584,9 +584,75 @@ Aturan aktual:
 
 ---
 
-## 8. Mode Demo F9 (`[SIMULASI DEMO]`)
+## 8. Notifikasi Web Push (VAPID)
 
-### 8.1 `POST /api/v1/demo/trigger-disaster`
+Rujukan: `docs/WEB_PUSH_VAPID.md`.
+
+### 8.1 `POST /api/v1/notifications/subscribe`
+
+**Auth:** wajib · **Status sukses:** `201`
+
+Request:
+
+```json
+{
+  "endpoint": "https://fcm.googleapis.com/fcm/send/...",
+  "keys": { "p256dh": "<base64url>", "auth": "<base64url>" }
+}
+```
+
+Response `201`:
+
+```json
+{ "subscribed": true }
+```
+
+`endpoint` unik; subscribe ulang meng-upsert subscription yang sama.
+
+### 8.2 `DELETE /api/v1/notifications/subscribe`
+
+**Auth:** wajib · **Status sukses:** `200`
+
+Request:
+
+```json
+{ "endpoint": "https://fcm.googleapis.com/fcm/send/..." }
+```
+
+Response `200`:
+
+```json
+{ "subscribed": false }
+```
+
+### 8.3 Perilaku pengiriman push
+
+Push dikirim saat **sesi evakuasi baru** dibuka oleh:
+
+- `POST /api/v1/locations/heartbeat`
+- `POST /api/v1/demo/trigger-disaster`
+
+Payload:
+
+```json
+{
+  "title": "[SIMULASI DEMO] Peringatan Zona Bahaya",
+  "body": "<judul bencana>. Sumber: MAGMA Indonesia, PVMBG. PHANDU bukan kanal peringatan resmi PVMBG.",
+  "url": "/emergency"
+}
+```
+
+Aturan aktual:
+
+- Push hanya dikirim bila `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` dikonfigurasi; jika tidak, push dilewati tanpa error.
+- Subscription yang mengembalikan `404`/`410` dihapus otomatis.
+- Heartbeat tidak mengirim push berulang untuk sesi yang sudah aktif.
+
+---
+
+## 9. Mode Demo F9 (`[SIMULASI DEMO]`)
+
+### 9.1 `POST /api/v1/demo/trigger-disaster`
 
 **Auth:** wajib · **Status sukses:** `200`
 
@@ -637,7 +703,7 @@ Aturan aktual:
 - Sesi demo yang sudah `SAFE_*` tidak dibuka ulang oleh heartbeat.
 - Event resmi MAGMA (`MER`, `SMR`, `AGU`, `EQ-*`) tidak disentuh.
 
-### 8.2 `POST /api/v1/demo/reset`
+### 9.2 `POST /api/v1/demo/reset`
 
 **Auth:** wajib · **Status sukses:** `200`
 
@@ -651,7 +717,7 @@ Aturan aktual: menghapus **semua** event `is_demo=true` dan sesi terkait (global
 
 ---
 
-## 9. Perbedaan dengan `PRD.md` & Catatan Implementasi
+## 10. Perbedaan dengan `PRD.md` & Catatan Implementasi
 
 | # | `PRD.md` / dokumen | Implementasi aktual |
 |---|---|---|
@@ -661,12 +727,12 @@ Aturan aktual: menghapus **semua** event `is_demo=true` dan sesi terkait (global
 | 4 | §6 tidak menyebut role rescue-feed | Wajib `role=volunteer`; belum ada endpoint penerbitan token |
 | 5 | §6 `GET /disasters/{id}/tts` | Wajib auth + `id` UUID |
 | 6 | §3.4 tsunami `STAGE_2` memicu popup kritis | Tsunami **nyata** hanya advisory; timer hanya untuk demo tsunami |
-| 7 | F5 Web Push | Belum diimplementasikan (tidak ada endpoint subscription/push) |
+| 7 | F5 Web Push | Backend VAPID tersedia (`/notifications/subscribe`, tabel `push_subscriptions`); frontend subscribe masih perlu disambungkan |
 | 8 | Penamaan field | Campuran `snake_case` (bencana) dan `camelCase` (evakuasi) |
 
 ---
 
-## 10. Ringkasan Endpoint
+## 11. Ringkasan Endpoint
 
 | Method | Path | Auth | Role |
 |---|---|---|---|
@@ -682,12 +748,14 @@ Aturan aktual: menghapus **semua** event `is_demo=true` dan sesi terkait (global
 | POST | `/api/v1/evacuation/{sessionId}/confirm-safe` | ✔ | user |
 | GET | `/api/v1/stats/safe-count` | ✔ | user |
 | GET | `/api/v1/volunteer/rescue-feed` | ✔ | volunteer |
+| POST | `/api/v1/notifications/subscribe` | ✔ | user |
+| DELETE | `/api/v1/notifications/subscribe` | ✔ | user |
 | POST | `/api/v1/demo/trigger-disaster` | ✔ | user |
 | POST | `/api/v1/demo/reset` | ✔ | user |
 
 ---
 
-## 11. Catatan untuk Frontend
+## 12. Catatan untuk Frontend
 
 1. Simpan token JWT dan kirim sebagai `Authorization: Bearer <token>`.
 2. Kirim heartbeat GPS tiap 45 detik saat berada di zona bahaya.
