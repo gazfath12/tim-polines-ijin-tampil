@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/auth.js";
-import { notImplemented } from "../middlewares/errorHandler.js";
+import { confirmSafe, getActiveEvacuation } from "./evacuation.controller.js";
 
-/** F6 — Emergency popup lifecycle & anti-BOLA confirm-safe (`PRD.md` §3.6). */
 export const evacuationRouter = Router();
 
-evacuationRouter.get("/active", requireAuth, notImplemented);
-evacuationRouter.post("/:sessionId/confirm-safe", requireAuth, notImplemented);
+evacuationRouter.get("/active", requireAuth, getActiveEvacuation);
+evacuationRouter.post(
+  "/:sessionId/confirm-safe",
+  requireAuth,
+  confirmSafe,
+);

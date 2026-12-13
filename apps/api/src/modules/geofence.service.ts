@@ -13,7 +13,7 @@ const MANDATORY_SEVERITY: Partial<Record<StageCode, number>> = {
   STAGE_6: 1,
 };
 
-function scenarioForStage(
+export function scenarioForStage(
   stageCode: StageCode,
   distanceMeters: number | null,
 ): EvacuationScenario | null {
