@@ -22,11 +22,19 @@ function isResolvedSession(status: SessionSafetyStatus): boolean {
   return status === "SAFE_EVACUATED" || status === "SAFE_AT_SHELTER";
 }
 
+export interface EvacuationNotifier {
+  notifyNewEvacuation(
+    userId: string,
+    input: { title: string; isDemo: boolean },
+  ): Promise<void>;
+}
+
 export class LocationsService {
   constructor(
     private readonly repository: LocationsRepository,
     private readonly geofence: GeofenceRepository,
     private readonly now: () => Date = () => new Date(),
+    private readonly notifier: EvacuationNotifier | null = null,
   ) {}
 
   async heartbeat(
@@ -90,6 +98,7 @@ export class LocationsService {
         let assignedTimerSeconds: number;
         let timerExpiresAt: Date;
         let sessionGraceExpiresAt: Date;
+        let createdNewSession = false;
 
         if (session) {
           sessionId = session.id;
@@ -120,6 +129,7 @@ export class LocationsService {
             regencySnapshot: primary.regencyName,
           });
           sessionId = created.id;
+          createdNewSession = true;
         } else {
           assignedTimerSeconds = evacuationTimerSeconds({
             ageYears,
@@ -143,6 +153,7 @@ export class LocationsService {
             regencySnapshot: primary.regencyName,
           });
           sessionId = created.id;
+          createdNewSession = true;
         }
 
         const active: ActiveEvacuation = {
@@ -162,6 +173,13 @@ export class LocationsService {
           isDemo: primary.isDemo,
         };
         evacuation = active;
+
+        if (createdNewSession && this.notifier) {
+          await this.notifier.notifyNewEvacuation(userId, {
+            title: primary.title,
+            isDemo: primary.isDemo,
+          });
+        }
       }
     }
 

@@ -8,6 +8,7 @@ import { mapRouter } from "./map.routes.js";
 import { statsRouter } from "./stats.routes.js";
 import { volunteerRouter } from "./volunteer.routes.js";
 import { demoRouter } from "./demo.routes.js";
+import { notificationsRouter } from "./notifications.routes.js";
 
 export const apiRouter = Router();
 
@@ -20,3 +21,4 @@ apiRouter.use("/map", mapRouter);
 apiRouter.use("/stats", statsRouter);
 apiRouter.use("/volunteer", volunteerRouter);
 apiRouter.use("/demo", demoRouter);
+apiRouter.use("/notifications", notificationsRouter);

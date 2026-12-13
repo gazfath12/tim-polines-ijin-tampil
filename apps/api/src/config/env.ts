@@ -17,6 +17,9 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z
     .string()
     .min(1, "SUPABASE_SERVICE_ROLE_KEY is required"),
+  VAPID_SUBJECT: z.string().min(1).default("mailto:admin@phandu.id"),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

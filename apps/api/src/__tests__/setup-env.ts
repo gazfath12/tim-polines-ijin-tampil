@@ -8,3 +8,6 @@ process.env.NIK_ENCRYPTION_KEY =
 process.env.NIK_HASH_PEPPER = "test-pepper";
 process.env.SUPABASE_URL = "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
+process.env.VAPID_SUBJECT = "mailto:test@phandu.id";
+process.env.VAPID_PUBLIC_KEY = "";
+process.env.VAPID_PRIVATE_KEY = "";

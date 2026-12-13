@@ -6,6 +6,7 @@ import {
 import type { StageCode } from "../utils/stages.js";
 import type { DisasterCategory } from "./disasters.types.js";
 import type { EvacuationService } from "./evacuation.service.js";
+import type { NotificationsService } from "./notifications.service.js";
 import type {
   DemoEventInput,
   DemoEventRow,
@@ -100,6 +101,7 @@ export class DemoService {
     private readonly repository: DemoRepository,
     private readonly evacuationService: EvacuationService,
     private readonly now: () => Date = () => new Date(),
+    private readonly notifications: NotificationsService | null = null,
   ) {}
 
   async trigger(
@@ -170,6 +172,14 @@ export class DemoService {
         "Sesi simulasi gagal dibuat",
         "DEMO_SESSION_FAILED",
       );
+    }
+
+    if (this.notifications) {
+      await this.notifications.notifyUser(userId, {
+        title: "[SIMULASI DEMO] Peringatan Zona Bahaya",
+        body: `${event.title}. Sumber: MAGMA Indonesia, PVMBG. PHANDU bukan kanal peringatan resmi PVMBG.`,
+        url: "/emergency",
+      });
     }
 
     return {
