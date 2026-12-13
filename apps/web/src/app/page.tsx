@@ -4,22 +4,49 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { PhanduMascot } from "@/components/PhanduMascot";
+import {
+  ApiClientError,
+  apiForgotPassword,
+  apiLogin,
+  apiRegister,
+  saveAuthSession,
+} from "@/lib/api";
+
+function normalizePhoneInput(raw: string): string {
+  return raw.trim().replace(/[\s-]/g, "");
+}
+
+const phoneSchema = z
+  .string()
+  .transform(normalizePhoneInput)
+  .refine(
+    (val) => /^(\+62|62|08)\d{7,14}$/.test(val),
+    "Nomor telepon harus diawali +62, 62, atau 08 (9–16 digit)",
+  );
 
 const loginSchema = z.object({
-  phoneNumber: z.string().min(9, "Nomor telepon minimal 9 digit"),
+  phoneNumber: phoneSchema,
   password: z.string().min(8, "Kata sandi minimal 8 karakter"),
 });
 
 const registerSchema = z
   .object({
-    fullName: z.string().min(3, "Nama lengkap minimal 3 karakter").max(100),
-    nik: z.string().regex(/^\d{16}$/, "NIK wajib 16 digit angka"),
-    gender: z.enum(["L", "P"]),
-    birthDate: z.string().min(1, "Tanggal lahir wajib diisi"),
-    phoneNumber: z.string().min(9, "Nomor telepon minimal 9 digit"),
-    emergencyContactPhone: z
+    fullName: z
       .string()
-      .min(9, "Nomor kontak darurat minimal 9 digit"),
+      .trim()
+      .min(3, "Nama lengkap minimal 3 karakter")
+      .max(100, "Nama lengkap maksimal 100 karakter"),
+    nik: z.string().regex(/^\d{16}$/, "NIK wajib tepat 16 digit angka"),
+    gender: z.enum(["L", "P"]),
+    birthDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal lahir wajib diisi")
+      .refine((val) => {
+        const today = new Date().toISOString().slice(0, 10);
+        return val <= today;
+      }, "Tanggal lahir tidak boleh di masa depan"),
+    phoneNumber: phoneSchema,
+    emergencyContactPhone: phoneSchema,
     password: z.string().min(8, "Kata sandi minimal 8 karakter"),
     privacyConsent: z.literal(true, {
       message: "Persetujuan privasi wajib dicentang",
@@ -30,14 +57,27 @@ const registerSchema = z
     path: ["emergencyContactPhone"],
   });
 
+const forgotPasswordSchema = z.object({
+  phoneNumber: phoneSchema,
+  nikLast4: z
+    .string()
+    .regex(/^\d{4}$/, "Masukkan tepat 4 digit terakhir NIK Anda"),
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal lahir wajib diisi"),
+  newPassword: z.string().min(8, "Kata sandi baru minimal 8 karakter"),
+});
+
 export default function WelcomeAuthPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"login" | "register" | "forgot">("login");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [networkOfflineFallback, setNetworkOfflineFallback] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [showRegPw, setShowRegPw] = useState(false);
-  const [forgotPhone, setForgotPhone] = useState("");
-  const [forgotSent, setForgotSent] = useState(false);
+  const [showForgotPw, setShowForgotPw] = useState(false);
 
   const [loginPhone, setLoginPhone] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -51,52 +91,130 @@ export default function WelcomeAuthPage() {
   const [password, setPassword] = useState("");
   const [privacyConsent, setPrivacyConsent] = useState(false);
 
-  function handleLoginSubmit(e: React.FormEvent) {
+  const [forgotPhone, setForgotPhone] = useState("");
+  const [forgotNikLast4, setForgotNikLast4] = useState("");
+  const [forgotBirthDate, setForgotBirthDate] = useState("");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
+  const [forgotSuccessMsg, setForgotSuccessMsg] = useState<string | null>(null);
+
+  function enterOfflineDemoFallback() {
+    const fallbackName =
+      (tab === "register" ? fullName.trim() : loginPhone.trim()) ||
+      "Warga Siaga";
+    const fallbackId =
+      normalizePhoneInput(tab === "register" ? phoneNumber : loginPhone) ||
+      "demo-user";
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("phandu_user_id", fallbackId);
+      window.localStorage.setItem("phandu_user_name", fallbackName);
+    }
+    router.push("/home");
+  }
+
+  async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setNetworkOfflineFallback(false);
     const parsed = loginSchema.safeParse({
-      phoneNumber: loginPhone.trim(),
+      phoneNumber: loginPhone,
       password: loginPassword,
     });
     if (!parsed.success) {
       setErrorMsg(parsed.error.issues[0]?.message ?? "Periksa input masuk");
       return;
     }
+
+    setSubmitting(true);
     setErrorMsg(null);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("phandu_user_id", loginPhone.trim());
-      const existingName = window.localStorage.getItem("phandu_user_name");
-      if (!existingName) {
-        window.localStorage.setItem("phandu_user_name", loginPhone.trim());
+    try {
+      const auth = await apiLogin(parsed.data);
+      saveAuthSession(auth);
+      router.push("/home");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setErrorMsg(err.message);
+        if (err.code === "NETWORK_ERROR") {
+          setNetworkOfflineFallback(true);
+        }
+      } else {
+        setErrorMsg("Gagal memproses permintaan masuk.");
       }
+    } finally {
+      setSubmitting(false);
     }
-    router.push("/home");
   }
 
-  function handleRegisterSubmit(e: React.FormEvent) {
+  async function handleRegisterSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setNetworkOfflineFallback(false);
     const parsed = registerSchema.safeParse({
-      fullName: fullName.trim(),
+      fullName,
       nik: nik.trim(),
       gender,
       birthDate,
-      phoneNumber: phoneNumber.trim(),
-      emergencyContactPhone: emergencyContactPhone.trim(),
+      phoneNumber,
+      emergencyContactPhone,
       password,
       privacyConsent,
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? "Periksa data registrasi");
+      setErrorMsg(
+        parsed.error.issues[0]?.message ?? "Periksa data registrasi",
+      );
       return;
     }
+
+    setSubmitting(true);
     setErrorMsg(null);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("phandu_user_id", loginPhone.trim());
-      const existingName = window.localStorage.getItem("phandu_user_name");
-      if (!existingName) {
-        window.localStorage.setItem("phandu_user_name", loginPhone.trim());
+    try {
+      const auth = await apiRegister(parsed.data);
+      saveAuthSession(auth);
+      router.push("/home");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setErrorMsg(err.message);
+        if (err.code === "NETWORK_ERROR") {
+          setNetworkOfflineFallback(true);
+        }
+      } else {
+        setErrorMsg("Gagal memproses pendaftaran akun.");
       }
+    } finally {
+      setSubmitting(false);
     }
-    router.push("/home");
+  }
+
+  async function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setForgotSuccessMsg(null);
+    setNetworkOfflineFallback(false);
+    const parsed = forgotPasswordSchema.safeParse({
+      phoneNumber: forgotPhone,
+      nikLast4: forgotNikLast4.trim(),
+      birthDate: forgotBirthDate,
+      newPassword: forgotNewPassword,
+    });
+    if (!parsed.success) {
+      setErrorMsg(
+        parsed.error.issues[0]?.message ?? "Periksa data pemulihan kata sandi",
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await apiForgotPassword(parsed.data);
+      setForgotSuccessMsg(res.message);
+      setForgotNewPassword("");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg("Gagal mengatur ulang kata sandi.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -120,9 +238,18 @@ export default function WelcomeAuthPage() {
           {errorMsg && (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-stage-8 bg-stage-8-container px-4 py-3 text-sm font-medium text-on-stage-8-container"
+              className="mb-4 rounded-xl border border-stage-8 bg-stage-8-container px-4 py-3 text-sm font-medium text-on-stage-8-container flex flex-col gap-2"
             >
-              {errorMsg}
+              <span>{errorMsg}</span>
+              {networkOfflineFallback && (
+                <button
+                  type="button"
+                  onClick={enterOfflineDemoFallback}
+                  className="self-start rounded-full bg-light-primary px-3.5 py-1.5 text-xs font-bold text-light-on-primary hover:opacity-90"
+                >
+                  Lanjut Mode Demo Offline →
+                </button>
+              )}
             </div>
           )}
 
@@ -179,9 +306,10 @@ export default function WelcomeAuthPage() {
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary text-[15px] font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform mt-1"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary text-[15px] font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform mt-1 disabled:opacity-60"
                 >
-                  Masuk
+                  {submitting ? "Memproses..." : "Masuk"}
                 </button>
 
                 <div className="flex flex-col items-center gap-1 text-center">
@@ -189,7 +317,8 @@ export default function WelcomeAuthPage() {
                     type="button"
                     onClick={() => {
                       setErrorMsg(null);
-                      setForgotSent(false);
+                      setForgotSuccessMsg(null);
+                      setNetworkOfflineFallback(false);
                       setTab("forgot");
                     }}
                     className="inline-flex items-center justify-center min-h-12 px-4 text-[13px] font-semibold text-light-secondary hover:underline"
@@ -206,6 +335,7 @@ export default function WelcomeAuthPage() {
                     type="button"
                     onClick={() => {
                       setErrorMsg(null);
+                      setNetworkOfflineFallback(false);
                       setTab("register");
                     }}
                     className="font-semibold text-light-primary hover:underline ml-1"
@@ -351,9 +481,10 @@ export default function WelcomeAuthPage() {
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary text-[15px] font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform mt-1"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary text-[15px] font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform mt-1 disabled:opacity-60"
                 >
-                  Daftar Sekarang
+                  {submitting ? "Memproses..." : "Daftar Sekarang"}
                 </button>
               </form>
 
@@ -364,6 +495,7 @@ export default function WelcomeAuthPage() {
                     type="button"
                     onClick={() => {
                       setErrorMsg(null);
+                      setNetworkOfflineFallback(false);
                       setTab("login");
                     }}
                     className="font-semibold text-light-primary hover:underline ml-1"
@@ -377,12 +509,12 @@ export default function WelcomeAuthPage() {
 
           {tab === "forgot" && (
             <>
-              <div className="flex flex-col gap-4">
+              <form className="flex flex-col gap-3.5" onSubmit={handleForgotSubmit}>
                 <h2 className="text-[22px] leading-[28px] font-bold tracking-[-0.2px] text-light-on-surface">
                   Lupa Kata Sandi
                 </h2>
                 <p className="text-sm text-light-on-surface-variant">
-                  Masukkan nomor telepon terdaftar untuk menerima kode verifikasi pemulihan akun.
+                  Verifikasi nomor telepon, 4 digit terakhir NIK, dan tanggal lahir untuk mengatur ulang kata sandi.
                 </p>
 
                 <label className="flex flex-col gap-1 w-full">
@@ -399,26 +531,87 @@ export default function WelcomeAuthPage() {
                   />
                 </label>
 
-                {forgotSent && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 w-full">
+                    <span className="text-[13px] font-semibold text-light-on-surface">
+                      4 Digit Akhir NIK
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={forgotNikLast4}
+                      onChange={(e) =>
+                        setForgotNikLast4(e.target.value.replace(/\D/g, ""))
+                      }
+                      placeholder="0001"
+                      className="w-full min-h-12 px-4 rounded-[14px] bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-outline text-base font-medium focus:border-light-primary focus:ring-2 focus:ring-accent-teal focus:bg-light-surface outline-none"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1 w-full">
+                    <span className="text-[13px] font-semibold text-light-on-surface">
+                      Tanggal Lahir
+                    </span>
+                    <input
+                      type="date"
+                      value={forgotBirthDate}
+                      onChange={(e) => setForgotBirthDate(e.target.value)}
+                      className="w-full min-h-12 px-3 rounded-[14px] bg-light-surface-container-low border border-light-outline-variant text-light-on-surface text-base font-medium focus:border-light-primary focus:ring-2 focus:ring-accent-teal focus:bg-light-surface outline-none"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-col gap-1 w-full">
+                  <label
+                    htmlFor="forgot-new-password"
+                    className="text-[13px] font-semibold text-light-on-surface"
+                  >
+                    Kata Sandi Baru
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="forgot-new-password"
+                      type={showForgotPw ? "text" : "password"}
+                      value={forgotNewPassword}
+                      onChange={(e) => setForgotNewPassword(e.target.value)}
+                      placeholder="Minimal 8 karakter"
+                      className="w-full min-h-12 pl-4 pr-12 rounded-[14px] bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-outline text-base font-medium focus:border-light-primary focus:ring-2 focus:ring-accent-teal focus:bg-light-surface outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotPw((v) => !v)}
+                      aria-label="Tampilkan atau sembunyikan kata sandi baru"
+                      className="absolute right-1 w-10 h-10 flex items-center justify-center rounded-full text-light-on-surface-variant hover:text-light-on-surface"
+                    >
+                      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                        {showForgotPw ? "visibility_off" : "visibility"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {forgotSuccessMsg && (
                   <div className="rounded-xl bg-light-secondary-container px-4 py-3 text-sm font-medium text-light-on-secondary-container">
-                    Instruksi pemulihan telah dikirim ke nomor Anda (simulasi demo).
+                    {forgotSuccessMsg}
                   </div>
                 )}
 
                 <button
-                  type="button"
-                  onClick={() => setForgotSent(true)}
-                  className="w-full inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary text-[15px] font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform"
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary text-[15px] font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform disabled:opacity-60"
                 >
-                  Kirim Kode Pemulihan
+                  {submitting ? "Memproses..." : "Atur Ulang Kata Sandi"}
                 </button>
-              </div>
+              </form>
 
               <footer className="pt-4 mt-4 text-center border-t border-light-outline-variant/60">
                 <button
                   type="button"
                   onClick={() => {
                     setErrorMsg(null);
+                    setForgotSuccessMsg(null);
                     setTab("login");
                   }}
                   className="font-semibold text-sm text-light-primary hover:underline"

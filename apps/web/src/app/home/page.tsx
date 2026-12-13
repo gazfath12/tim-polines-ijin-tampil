@@ -1,13 +1,31 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Attribution } from "@/components/Attribution";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { PhanduMascot } from "@/components/PhanduMascot";
+import {
+  ApiClientError,
+  apiGetActiveEvacuation,
+  apiGetDisasterTts,
+  apiGetHomescreen,
+  apiResetDemo,
+  apiSendHeartbeat,
+  apiTriggerDemoDisaster,
+  getAuthToken,
+  getStoredUser,
+  isUuid,
+} from "@/lib/api";
 import { STAGES } from "@/lib/stages";
 import { speakIndonesian, stopSpeech } from "@/lib/tts";
-import type { PhanduExpression, StageCode } from "@/types/phandu";
+import type {
+  Coordinates,
+  HomescreenEventItem,
+  PhanduExpression,
+  StageCode,
+} from "@/types/phandu";
 
 interface StatusCardItem {
   id: string;
@@ -20,9 +38,11 @@ interface StatusCardItem {
   statusDesc: string;
   stageCode: StageCode;
   ttsScript: string;
+  coordinates: Coordinates | null;
+  isDemo: boolean;
 }
 
-const STATUS_ITEMS: StatusCardItem[] = [
+const DEMO_STATUS_ITEMS: StatusCardItem[] = [
   {
     id: "pesisir-a",
     iconSrc: "/images/status-tsunami.png",
@@ -35,6 +55,8 @@ const STATUS_ITEMS: StatusCardItem[] = [
     stageCode: "STAGE_2",
     ttsScript:
       "Peringatan Pesisir Contoh A: Gempa bumi berpotensi tsunami terdeteksi pada pukul 12.41 WIB. Segera menjauh dari pantai menuju tempat tinggi.",
+    coordinates: { latitude: -8.03, longitude: 110.61 },
+    isDemo: true,
   },
   {
     id: "gunung-b",
@@ -48,6 +70,8 @@ const STATUS_ITEMS: StatusCardItem[] = [
     stageCode: "STAGE_8",
     ttsScript:
       "Peringatan Gunung Contoh B: Status gunung api AWAS Level 4 pada pukul 08.15 WIB. Segera evakuasi mengikuti arahan petugas.",
+    coordinates: { latitude: -7.5407, longitude: 110.4457 },
+    isDemo: true,
   },
   {
     id: "gunung-c",
@@ -61,6 +85,8 @@ const STATUS_ITEMS: StatusCardItem[] = [
     stageCode: "STAGE_6",
     ttsScript:
       "Halo! Di daerahmu, Gunung Contoh C, status gunung api SIAGA naik dari Waspada. Ikuti arahan petugas.",
+    coordinates: { latitude: -7.5407, longitude: 110.4457 },
+    isDemo: true,
   },
   {
     id: "kab-d",
@@ -74,6 +100,8 @@ const STATUS_ITEMS: StatusCardItem[] = [
     stageCode: "STAGE_1",
     ttsScript:
       "Info Kab. Contoh D: Gempa bumi tidak berpotensi tsunami tercatat pada pukul 05.52 WIB. Tetap waspada terhadap gempa susulan.",
+    coordinates: { latitude: -8.01, longitude: 110.33 },
+    isDemo: true,
   },
   {
     id: "gunung-h",
@@ -87,60 +115,139 @@ const STATUS_ITEMS: StatusCardItem[] = [
     stageCode: "STAGE_7",
     ttsScript:
       "Info Gunung Contoh H: Status gunung api SIAGA turun dari Awas pada pukul 21.05 WIB. Tetap patuhi radius aman PVMBG.",
+    coordinates: null,
+    isDemo: true,
   },
 ];
+
+function getStageVisuals(stageCode: StageCode): {
+  iconSrc: string;
+  pillClass: string;
+} {
+  switch (stageCode) {
+    case "STAGE_2":
+      return {
+        iconSrc: "/images/status-tsunami.png",
+        pillClass: "bg-[#0B80D0] text-white",
+      };
+    case "STAGE_1":
+      return {
+        iconSrc: "/images/status-gempa.png",
+        pillClass: "bg-stage-1 text-on-stage-1",
+      };
+    case "STAGE_8":
+      return {
+        iconSrc: "/images/status-awas.png",
+        pillClass: "bg-[#D92D20] text-white",
+      };
+    case "STAGE_6":
+      return {
+        iconSrc: "/images/status-siaga-naik.png",
+        pillClass: "bg-[#F26B1D] text-white",
+      };
+    case "STAGE_7":
+      return {
+        iconSrc: "/images/status-siaga-turun.png",
+        pillClass: "bg-[#F26B1D] text-white",
+      };
+    case "STAGE_4":
+      return {
+        iconSrc: "/images/status-siaga-naik.png",
+        pillClass: "bg-stage-4 text-on-stage-4",
+      };
+    case "STAGE_5":
+      return {
+        iconSrc: "/images/status-siaga-turun.png",
+        pillClass: "bg-stage-5 text-on-stage-5",
+      };
+    case "STAGE_3":
+    default:
+      return {
+        iconSrc: "/images/status-siaga-turun.png",
+        pillClass: "bg-stage-3 text-on-stage-3",
+      };
+  }
+}
+
+function mapApiEventToCard(item: HomescreenEventItem): StatusCardItem {
+  const stageDef = STAGES[item.stage_code] ?? STAGES.STAGE_4;
+  const visuals = getStageVisuals(item.stage_code);
+  return {
+    id: item.id,
+    iconSrc: visuals.iconSrc,
+    iconAlt: item.status_label,
+    dateLabel: item.is_demo
+      ? `[DEMO] ${stageDef.shortLabel}`
+      : `${stageDef.symbol} ${stageDef.shortLabel}`,
+    pillClass: visuals.pillClass,
+    timeLabel: item.region || "Indonesia",
+    locationTitle: item.title,
+    statusDesc: item.status_label,
+    stageCode: item.stage_code,
+    ttsScript:
+      item.simplified_tts_script ||
+      `${item.title} di ${item.region}: ${item.status_label}.`,
+    coordinates: item.coordinates,
+    isDemo: item.is_demo,
+  };
+}
 
 function buildOnboardingText(name: string): string {
   return `Halo ${name}! Selamat datang di aplikasi PHANDU, Teman Siaga Panduan Saat Bencana. Saya akan kenalkan fiturnya: ikon Peta di atas untuk melihat zona bahaya dan titik kumpul terdekat, ikon Profil untuk data diri dan kontak daruratmu, serta kartu Status Terkini di bawah yang bisa kamu geser dan ketuk untuk mendengar info bencana tiap wilayah. Jika peringatan darurat aktif, ikuti arahan evakuasi dan tekan Saya Sudah Aman.`;
 }
 
-const RETURNING_SUMMARY_TEXT =
-  "Halo! Saat ini terpantau beberapa wilayah bencana aktif: Pesisir Contoh A (Tsunami), Gunung Contoh B (Awas), dan Gunung Contoh C (Siaga ↑). Ketuk kartu di bawah untuk mendengar detail tiap wilayah.";
-
-const PHANDU_CYCLE: Array<{ expression: PhanduExpression; text: string }> = [
-  {
-    expression: "informing",
-    text: RETURNING_SUMMARY_TEXT,
-  },
-  {
-    expression: "idle",
-    text: "Siapkan tas siaga berisi dokumen penting, obat, air minum, dan senter di tempat yang mudah diraih.",
-  },
-  {
-    expression: "alert",
-    text: "Jika peringatan darurat aktif, segera menuju titik kumpul aman dan tekan Saya Sudah Aman setelah tiba.",
-  },
-];
+function buildSummaryFromItems(items: StatusCardItem[]): string {
+  if (items.length === 0) {
+    return "Halo! Saat ini tidak ada kenaikan status gunung api maupun gempa signifikan dalam 24 jam terakhir. Tetap siaga bersama PHANDU.";
+  }
+  const preview = items
+    .slice(0, 3)
+    .map((it) => `${it.locationTitle} (${STAGES[it.stageCode].shortLabel})`)
+    .join(", ");
+  return `Halo! Saat ini terpantau wilayah bencana aktif: ${preview}. Ketuk kartu di bawah untuk mendengar detail tiap wilayah.`;
+}
 
 export default function HomePage() {
+  const router = useRouter();
   const [userName, setUserName] = useState("Warga Siaga");
-  const [userId, setUserId] = useState("default");
+  const [userId, setUserId] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
+  const [isLiveApi, setIsLiveApi] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [statusItems, setStatusItems] =
+    useState<StatusCardItem[]>(DEMO_STATUS_ITEMS);
   const [selectedId, setSelectedId] = useState<string>("gunung-c");
   const [cycleIndex, setCycleIndex] = useState(0);
   const [customBubbleText, setCustomBubbleText] = useState<string | null>(null);
   const [expression, setExpression] = useState<PhanduExpression>("informing");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [mouthPulse, setMouthPulse] = useState(0);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
+
   const scrollerRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const statusRef = useRef<HTMLElement>(null);
   const mapBtnRef = useRef<HTMLAnchorElement>(null);
   const [scrollPct, setScrollPct] = useState(0);
   const hasGreetedRef = useRef(false);
-  const [notifPerm, setNotifPerm] = useState<string>("default");
-  const [locGranted, setLocGranted] = useState<boolean>(false);
-  const [permStep, setPermStep] = useState<"none" | "location" | "notification">("none");
+  const [permStep, setPermStep] = useState<
+    "none" | "location" | "notification"
+  >("none");
   const [installPrompt, setInstallPrompt] = useState<{
     prompt: () => Promise<void>;
   } | null>(null);
 
-  useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setNotifPerm(Notification.permission);
-    }
-  }, []);
+  const speakWithSync = useCallback(
+    (text: string) => {
+      speakIndonesian(text, muted, {
+        onStart: () => setIsSpeaking(true),
+        onBoundary: () => setMouthPulse((p) => p + 1),
+        onEnd: () => setIsSpeaking(false),
+      });
+    },
+    [muted],
+  );
 
   function startPermissionFlowIfNeeded() {
     if (
@@ -157,8 +264,39 @@ export default function HomePage() {
       setInstallPrompt(e as unknown as { prompt: () => Promise<void> });
     }
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+    return () =>
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
   }, []);
+
+  // Kirim heartbeat ke POST /api/v1/locations/heartbeat & buka Popup Darurat jika evacuation.active === true
+  const sendHeartbeatCoords = useCallback(
+    async (coords: Coordinates) => {
+      setUserCoords(coords);
+      if (!getAuthToken()) return;
+      try {
+        const hb = await apiSendHeartbeat(coords);
+        if (hb.evacuation.active) {
+          router.push(
+            hb.evacuation.isDemo ? "/emergency?demo=1" : "/emergency",
+          );
+          return;
+        }
+        // §4.1 & §11.6: STAGE_2 nyata hanya menghasilkan CRITICAL_TSUNAMI_ADVISORY tanpa timer
+        const tsunamiAdvisory = hb.hazards.find(
+          (h) => h.action === "CRITICAL_TSUNAMI_ADVISORY",
+        );
+        if (tsunamiAdvisory) {
+          const msg = `PERINGATAN TSUNAMI: ${tsunamiAdvisory.title}. Segera menjauh dari pantai menuju daratan tinggi dan ikuti arahan resmi BMKG/BPBD.`;
+          setExpression("critical");
+          setCustomBubbleText(msg);
+          speakWithSync(msg);
+        }
+      } catch {
+        // Abaikan kegagalan jaringan heartbeat latar belakang
+      }
+    },
+    [router, speakWithSync],
+  );
 
   function handleEnableLocation() {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
@@ -166,17 +304,47 @@ export default function HomePage() {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      () => {
-        setLocGranted(true);
+      (pos) => {
+        void sendHeartbeatCoords({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        });
         if (permStep === "location") setPermStep("notification");
       },
       () => {
-        setLocGranted(false);
         if (permStep === "location") setPermStep("notification");
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
   }
+
+  // Heartbeat GPS berkala setiap 45 detik bila token tersedia & izin lokasi sudah diberikan
+  useEffect(() => {
+    if (
+      typeof navigator === "undefined" ||
+      !("geolocation" in navigator) ||
+      !getAuthToken()
+    ) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          void sendHeartbeatCoords({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          });
+        },
+        () => {
+          // Izin belum diberikan atau GPS timeout
+        },
+        { enableHighAccuracy: true, timeout: 5000 },
+      );
+    }, 45000);
+
+    return () => window.clearInterval(interval);
+  }, [sendHeartbeatCoords]);
 
   function finishPermissionFlow() {
     setPermStep("none");
@@ -191,7 +359,6 @@ export default function HomePage() {
       return;
     }
     const perm = await Notification.requestPermission();
-    setNotifPerm(perm);
     if (perm === "granted" && "serviceWorker" in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
@@ -204,74 +371,183 @@ export default function HomePage() {
     finishPermissionFlow();
   }
 
-  // Cek nama pengguna & apakah kunjungan pertama setelah login (panduan fitur) atau kunjungan ke-2+ (ringkasan wilayah bencana)
-  useEffect(() => {
-    const storedName =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem("phandu_user_name") || "Warga Siaga"
-        : "Warga Siaga";
-    setUserName(storedName);
-    const storedId =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem("phandu_user_id") || storedName
-        : "default";
-    setUserId(storedId);
+  const loadHomescreenData = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!getAuthToken()) return;
+      try {
+        const [homeRes, activeEvac] = await Promise.all([
+          apiGetHomescreen(signal),
+          apiGetActiveEvacuation(signal).catch(() => ({ active: false as const })),
+        ]);
 
-    const isReturning =
-      typeof window !== "undefined" &&
-      window.localStorage.getItem("phandu_onboarded") === "1";
+        if (
+          activeEvac.active &&
+          activeEvac.phase !== "RESOLVED" &&
+          activeEvac.safetyStatus === "PENDING"
+        ) {
+          router.push(activeEvac.isDemo ? "/emergency?demo=1" : "/emergency");
+          return;
+        }
 
-    const onboardingMsg = buildOnboardingText(storedName);
-    const initialText = isReturning ? RETURNING_SUMMARY_TEXT : onboardingMsg;
-    if (!isReturning) {
-      setCustomBubbleText(onboardingMsg);
-      setExpression("idle");
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem("phandu_onboarded", "1");
+        const mapped: StatusCardItem[] = [
+          ...homeRes.volcanoes.map(mapApiEventToCard),
+          ...homeRes.earthquakes.map(mapApiEventToCard),
+        ];
+
+        setIsLiveApi(true);
+        setIsOffline(false);
+
+        if (mapped.length > 0) {
+          setStatusItems(mapped);
+          setSelectedId(mapped[0].id);
+          setExpression(STAGES[mapped[0].stageCode].expression);
+          if (window.localStorage.getItem("phandu_onboarded") === "1") {
+            setCustomBubbleText(buildSummaryFromItems(mapped));
+          }
+        } else {
+          setStatusItems([]);
+          if (window.localStorage.getItem("phandu_onboarded") === "1") {
+            setCustomBubbleText(buildSummaryFromItems([]));
+            setExpression("idle");
+          }
+        }
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "NETWORK_ERROR") {
+          setIsOffline(true);
+        }
       }
-    } else {
-      setCustomBubbleText(RETURNING_SUMMARY_TEXT);
-      setExpression("informing");
-    }
+    },
+    [router],
+  );
 
-    // Langsung bicara otomatis saat masuk halaman (bekerja langsung setelah klik Masuk/Daftar)
-    if (!muted) {
-      hasGreetedRef.current = true;
-      speakWithSync(initialText);
-    }
+  // Inisialisasi profil user, onboarding TTS, dan fetch GET /api/v1/homescreen
+  useEffect(() => {
+    const controller = new AbortController();
+    const storedUser = getStoredUser();
+    const storedName =
+      storedUser?.fullName ||
+      window.localStorage.getItem("phandu_user_name") ||
+      "Warga Siaga";
+    const storedId =
+      storedUser?.id ||
+      window.localStorage.getItem("phandu_user_id") ||
+      storedName;
+
+    queueMicrotask(() => {
+      setUserName(storedName);
+      setUserId(storedId);
+
+      const isReturning =
+        window.localStorage.getItem("phandu_onboarded") === "1";
+      const onboardingMsg = buildOnboardingText(storedName);
+      const defaultSummary = buildSummaryFromItems(DEMO_STATUS_ITEMS);
+      const initialText = isReturning ? defaultSummary : onboardingMsg;
+
+      if (!isReturning) {
+        setCustomBubbleText(onboardingMsg);
+        setExpression("idle");
+        window.localStorage.setItem("phandu_onboarded", "1");
+      } else {
+        setCustomBubbleText(defaultSummary);
+        setExpression("informing");
+      }
+
+      if (!muted) {
+        hasGreetedRef.current = true;
+        speakWithSync(initialText);
+      }
+
+      void loadHomescreenData(controller.signal);
+    });
 
     function handleFirstInteraction() {
       if (hasGreetedRef.current || muted) return;
       hasGreetedRef.current = true;
-      speakWithSync(initialText);
+      const summary = buildSummaryFromItems(DEMO_STATUS_ITEMS);
+      speakWithSync(summary);
     }
-    window.addEventListener("pointerdown", handleFirstInteraction, { once: true });
-    return () => window.removeEventListener("pointerdown", handleFirstInteraction);
+    window.addEventListener("pointerdown", handleFirstInteraction, {
+      once: true,
+    });
+    return () => {
+      controller.abort();
+      window.removeEventListener("pointerdown", handleFirstInteraction);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function speakWithSync(text: string) {
-    speakIndonesian(text, muted, {
-      onStart: () => setIsSpeaking(true),
-      onBoundary: () => setMouthPulse((p) => p + 1),
-      onEnd: () => setIsSpeaking(false),
-    });
-  }
-
   function handlePhanduTap() {
-    const nextIdx = (cycleIndex + 1) % PHANDU_CYCLE.length;
+    const summaryText = buildSummaryFromItems(statusItems);
+    const cycle: Array<{ expression: PhanduExpression; text: string }> = [
+      { expression: "informing", text: summaryText },
+      {
+        expression: "idle",
+        text: "Siapkan tas siaga berisi dokumen penting, obat, air minum, dan senter di tempat yang mudah diraih.",
+      },
+      {
+        expression: "alert",
+        text: "Jika peringatan darurat aktif, segera menuju titik kumpul aman dan tekan Saya Sudah Aman setelah tiba.",
+      },
+    ];
+    const nextIdx = (cycleIndex + 1) % cycle.length;
     setCycleIndex(nextIdx);
-    const nextState = PHANDU_CYCLE[nextIdx];
+    const nextState = cycle[nextIdx];
     setExpression(nextState.expression);
-    setCustomBubbleText(nextIdx === 0 ? null : nextState.text);
+    setCustomBubbleText(nextState.text);
     speakWithSync(nextState.text);
   }
 
-  function handleCardTap(item: StatusCardItem) {
+  async function handleCardTap(item: StatusCardItem) {
+    stopSpeech();
     setSelectedId(item.id);
     setExpression(STAGES[item.stageCode].expression);
-    setCustomBubbleText(item.id === "gunung-c" ? null : item.ttsScript);
-    speakWithSync(item.ttsScript);
+
+    let scriptToSpeak = item.ttsScript;
+    if (isUuid(item.id) && getAuthToken()) {
+      try {
+        const ttsRes = await apiGetDisasterTts(item.id);
+        if (ttsRes.tts_script) {
+          scriptToSpeak = ttsRes.tts_script;
+        }
+      } catch {
+        // Fallback ke simplified_tts_script yang sudah ada di item
+      }
+    }
+
+    setCustomBubbleText(scriptToSpeak);
+    speakWithSync(scriptToSpeak);
+  }
+
+  async function handleTriggerDemo() {
+    setDemoLoading(true);
+    try {
+      if (getAuthToken()) {
+        await apiTriggerDemoDisaster({
+          scenario: "MERAPI_AWAS",
+          ...(userCoords
+            ? {
+                latitude: userCoords.latitude,
+                longitude: userCoords.longitude,
+              }
+            : {}),
+        });
+      }
+    } catch {
+      // Lanjut ke halaman simulasi lokal bila server offline
+    } finally {
+      setDemoLoading(false);
+      router.push("/emergency?demo=1");
+    }
+  }
+
+  async function handleResetDemo() {
+    if (!getAuthToken()) return;
+    try {
+      await apiResetDemo();
+      await loadHomescreenData();
+    } catch {
+      // Abaikan jika gagal
+    }
   }
 
   function handleToggleMute() {
@@ -294,6 +570,9 @@ export default function HomePage() {
     setScrollPct(maxScroll > 0 ? el.scrollLeft / maxScroll : 0);
   }
 
+  const selectedCard = statusItems.find((it) => it.id === selectedId);
+  const hasDemoItems = !isLiveApi || statusItems.some((it) => it.isDemo);
+
   return (
     <div className="min-h-screen w-full max-w-[440px] lg:max-w-5xl mx-auto flex flex-col justify-between px-5 lg:px-8 pt-4 lg:py-6 pb-6 gap-5 lg:gap-8">
       {/* 1. Compact Header */}
@@ -308,7 +587,10 @@ export default function HomePage() {
           }`}
         >
           {!isOffline && (
-            <span className="w-2 h-2 rounded-full bg-stage-3" aria-hidden="true" />
+            <span
+              className="w-2 h-2 rounded-full bg-stage-3"
+              aria-hidden="true"
+            />
           )}
           <span>{isOffline ? "Offline - Data Lama" : "Live"}</span>
         </button>
@@ -317,10 +599,15 @@ export default function HomePage() {
           <button
             type="button"
             onClick={handleToggleMute}
-            aria-label={muted ? "Aktifkan suara Phandu" : "Bisukan suara Phandu"}
+            aria-label={
+              muted ? "Aktifkan suara Phandu" : "Bisukan suara Phandu"
+            }
             className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface text-light-on-surface border border-light-outline-variant shadow-sm hover:bg-light-surface-container-low"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[20px]"
+              aria-hidden="true"
+            >
               {muted ? "volume_off" : "volume_up"}
             </span>
           </button>
@@ -331,7 +618,10 @@ export default function HomePage() {
             aria-label="Buka Peta Bencana"
             className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface text-light-on-surface border border-light-outline-variant shadow-sm hover:bg-light-surface-container-low"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[20px]"
+              aria-hidden="true"
+            >
               map
             </span>
           </Link>
@@ -341,7 +631,10 @@ export default function HomePage() {
             aria-label="Profil pengguna"
             className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface text-light-on-surface border border-light-outline-variant shadow-sm hover:bg-light-surface-container-low"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[20px]"
+              aria-hidden="true"
+            >
               person
             </span>
           </Link>
@@ -370,15 +663,26 @@ export default function HomePage() {
           <div className="relative bg-light-surface text-light-on-surface rounded-[20px] px-4 py-3 lg:p-6 border-2 border-[#F26B1D] shadow-sm w-full lg:max-w-sm">
             <div className="flex items-start gap-2">
               {customBubbleText ? (
-                <p className="text-sm lg:text-base leading-relaxed text-light-on-surface text-pretty flex-1">
-                  {customBubbleText}
-                </p>
+                <div className="flex-1 flex flex-col gap-1.5">
+                  <p className="text-sm lg:text-base leading-relaxed text-light-on-surface text-pretty">
+                    {customBubbleText}
+                  </p>
+                  {selectedCard?.coordinates && (
+                    <Link
+                      href={`/map?eventId=${encodeURIComponent(selectedCard.id)}&lat=${selectedCard.coordinates.latitude}&lng=${selectedCard.coordinates.longitude}`}
+                      className="self-start text-xs font-bold text-light-secondary hover:underline"
+                    >
+                      Lihat lokasi di Peta →
+                    </Link>
+                  )}
+                </div>
               ) : (
                 <p className="text-sm lg:text-base leading-relaxed text-light-on-surface text-pretty flex-1">
-                  Halo! Di daerahmu, <strong className="font-bold">Gunung Contoh C,</strong>{" "}
-                  status gunung api{" "}
-                  <strong className="font-bold text-[#F26B1D]">SIAGA ↑</strong> naik dari
-                  Waspada. Ikuti arahan petugas.
+                  Halo! Di daerahmu,{" "}
+                  <strong className="font-bold">Gunung Contoh C,</strong> status
+                  gunung api{" "}
+                  <strong className="font-bold text-[#F26B1D]">SIAGA ↑</strong>{" "}
+                  naik dari Waspada. Ikuti arahan petugas.
                 </p>
               )}
               <span
@@ -423,8 +727,14 @@ export default function HomePage() {
               <h2 className="text-base lg:text-lg font-bold text-light-on-surface">
                 Status terkini
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant text-[11px] font-semibold tracking-wide uppercase shrink-0">
-                DATA DEMO
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase shrink-0 ${
+                  hasDemoItems
+                    ? "bg-light-surface-container-low text-light-on-surface-variant"
+                    : "bg-stage-3-container text-on-stage-3-container"
+                }`}
+              >
+                {hasDemoItems ? "[SIMULASI DEMO]" : "MAGMA LIVE"}
               </span>
             </div>
             <p className="text-xs lg:text-sm text-light-on-surface-variant">
@@ -432,88 +742,112 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* Horizontal Scroll Container + Right Arrow Cue */}
-          <div className="relative">
-            <div
-              ref={scrollerRef}
-              onScroll={handleScrollerScroll}
-              className="flex flex-nowrap overflow-x-auto no-scrollbar gap-3 lg:gap-6 items-start pr-9 scroll-smooth"
-            >
-              {STATUS_ITEMS.map((item) => {
-                const isSelected = selectedId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleCardTap(item)}
-                    className={`w-[120px] lg:w-[190px] shrink-0 flex flex-col items-center text-center gap-1 lg:gap-2 p-1.5 rounded-2xl transition-opacity hover:opacity-90 ${
-                      isSelected ? "bg-[#FDEDEA]/45" : ""
-                    }`}
+          {statusItems.length === 0 ? (
+            <p className="py-6 text-center text-sm text-light-on-surface-variant">
+              Belum ada aktivitas gunung api di atas Normal atau gempa dalam 24
+              jam terakhir.
+            </p>
+          ) : (
+            <>
+              <div className="relative">
+                <div
+                  ref={scrollerRef}
+                  onScroll={handleScrollerScroll}
+                  className="flex flex-nowrap overflow-x-auto no-scrollbar gap-3 lg:gap-6 items-start pr-9 scroll-smooth"
+                >
+                  {statusItems.map((item) => {
+                    const isSelected = selectedId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => void handleCardTap(item)}
+                        className={`w-[120px] lg:w-[190px] shrink-0 flex flex-col items-center text-center gap-1 lg:gap-2 p-1.5 rounded-2xl transition-opacity hover:opacity-90 ${
+                          isSelected ? "bg-[#FDEDEA]/45" : ""
+                        }`}
+                      >
+                        <div className="h-12 lg:h-20 flex items-center justify-center">
+                          <img
+                            src={item.iconSrc}
+                            alt={item.iconAlt}
+                            className="h-11 lg:h-18 w-auto object-contain"
+                          />
+                        </div>
+                        <span
+                          className={`inline-flex items-center justify-center px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-full text-[11px] lg:text-[13px] leading-tight font-bold whitespace-nowrap ${item.pillClass}`}
+                        >
+                          {item.dateLabel}
+                        </span>
+                        <span className="text-[11px] lg:text-xs leading-tight text-light-on-surface-variant tabular-nums">
+                          {item.timeLabel}
+                        </span>
+                        <p className="text-xs lg:text-base leading-tight font-bold text-light-on-surface text-balance">
+                          {item.locationTitle}
+                        </p>
+                        <p className="text-[11px] lg:text-sm leading-tight text-light-on-surface-variant text-balance">
+                          {item.statusDesc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Round Arrow Button on the Right */}
+                <button
+                  type="button"
+                  onClick={handleScrollNext}
+                  aria-label="Geser ke riwayat berikutnya"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-light-surface border border-light-outline-variant shadow-md flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low active:scale-95 transition-transform z-10"
+                >
+                  <span
+                    className="material-symbols-outlined text-[18px]"
+                    aria-hidden="true"
                   >
-                    <div className="h-12 lg:h-20 flex items-center justify-center">
-                      <img
-                        src={item.iconSrc}
-                        alt={item.iconAlt}
-                        className="h-11 lg:h-18 w-auto object-contain"
-                      />
-                    </div>
-                    <span
-                      className={`inline-flex items-center justify-center px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-full text-[11px] lg:text-[13px] leading-tight font-bold whitespace-nowrap ${item.pillClass}`}
-                    >
-                      {item.dateLabel}
-                    </span>
-                    <span className="text-[11px] lg:text-xs leading-tight text-light-on-surface-variant tabular-nums">
-                      {item.timeLabel}
-                    </span>
-                    <p className="text-xs lg:text-base leading-tight font-bold text-light-on-surface text-balance">
-                      {item.locationTitle}
-                    </p>
-                    <p className="text-[11px] lg:text-sm leading-tight text-light-on-surface-variant text-balance">
-                      {item.statusDesc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+                    chevron_right
+                  </span>
+                </button>
+              </div>
 
-            {/* Round Arrow Button on the Right */}
-            <button
-              type="button"
-              onClick={handleScrollNext}
-              aria-label="Geser ke riwayat berikutnya"
-              className="absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-light-surface border border-light-outline-variant shadow-md flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low active:scale-95 transition-transform z-10"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                chevron_right
-              </span>
-            </button>
-          </div>
-
-          {/* Thin Scroll Indicator Below Items */}
-          <div
-            className="h-1 w-full bg-light-surface-container rounded-full overflow-hidden"
-            aria-hidden="true"
-          >
-            <div
-              className="h-full w-1/2 bg-light-outline/60 rounded-full transition-transform duration-150"
-              style={{ transform: `translateX(${scrollPct * 100}%)` }}
-            />
-          </div>
+              {/* Thin Scroll Indicator Below Items */}
+              <div
+                className="h-1 w-full bg-light-surface-container rounded-full overflow-hidden"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full w-1/2 bg-light-outline/60 rounded-full transition-transform duration-150"
+                  style={{ transform: `translateX(${scrollPct * 100}%)` }}
+                />
+              </div>
+            </>
+          )}
         </section>
       </main>
 
       <div className="flex flex-col items-center gap-2">
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <Link
-            href="/emergency?demo=1"
-            className="inline-flex items-center gap-1 rounded-full bg-stage-8 px-3.5 py-1.5 text-xs font-bold text-on-stage-8 hover:opacity-90"
+          <button
+            type="button"
+            disabled={demoLoading}
+            onClick={() => void handleTriggerDemo()}
+            className="inline-flex items-center gap-1 rounded-full bg-stage-8 px-3.5 py-1.5 text-xs font-bold text-on-stage-8 hover:opacity-90 disabled:opacity-60"
           >
-            [SIMULASI DEMO] Peringatan Darurat
-          </Link>
+            {demoLoading
+              ? "Menyiapkan Simulasi..."
+              : "[SIMULASI DEMO] Peringatan Darurat"}
+          </button>
+          {isLiveApi && statusItems.some((it) => it.isDemo) && (
+            <button
+              type="button"
+              onClick={() => void handleResetDemo()}
+              className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface px-3.5 py-1.5 text-xs font-bold text-light-on-surface-variant hover:bg-light-surface-container-low"
+            >
+              Reset Demo
+            </button>
+          )}
           {installPrompt && (
             <button
               type="button"
-              onClick={() => installPrompt.prompt()}
+              onClick={() => void installPrompt.prompt()}
               className="inline-flex items-center gap-1 rounded-full bg-light-primary px-3.5 py-1.5 text-xs font-bold text-light-on-primary hover:opacity-90"
             >
               Install Aplikasi
@@ -532,8 +866,13 @@ export default function HomePage() {
         >
           <div className="w-full max-w-sm rounded-[24px] bg-light-surface p-6 text-center shadow-2xl border border-light-outline-variant flex flex-col items-center gap-4">
             <div className="w-14 h-14 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center">
-              <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
-                {permStep === "location" ? "location_on" : "notifications_active"}
+              <span
+                className="material-symbols-outlined text-[28px]"
+                aria-hidden="true"
+              >
+                {permStep === "location"
+                  ? "location_on"
+                  : "notifications_active"}
               </span>
             </div>
 
@@ -543,7 +882,8 @@ export default function HomePage() {
                   Izinkan PHANDU Mengakses Lokasi
                 </h2>
                 <p className="text-sm text-light-on-surface-variant text-pretty">
-                  Lokasi digunakan untuk mendeteksi zona bahaya gunung api atau gempa di sekitarmu dan mengarahkan ke titik kumpul terdekat.
+                  Lokasi digunakan untuk mendeteksi zona bahaya gunung api atau
+                  gempa di sekitarmu dan mengarahkan ke titik kumpul terdekat.
                 </p>
                 <div className="w-full flex flex-col gap-2 pt-1">
                   <button
@@ -568,12 +908,13 @@ export default function HomePage() {
                   Aktifkan Notifikasi Peringatan
                 </h2>
                 <p className="text-sm text-light-on-surface-variant text-pretty">
-                  Dapatkan peringatan darurat real-time saat status gunung api atau gempa di wilayahmu meningkat.
+                  Dapatkan peringatan darurat real-time saat status gunung api
+                  atau gempa di wilayahmu meningkat.
                 </p>
                 <div className="w-full flex flex-col gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={handleEnableNotif}
+                    onClick={() => void handleEnableNotif()}
                     className="w-full min-h-12 rounded-full bg-light-primary text-light-on-primary font-bold text-sm hover:opacity-90"
                   >
                     Izinkan Notifikasi
@@ -591,30 +932,32 @@ export default function HomePage() {
           </div>
         </div>
       )}
-      <OnboardingTour
-        storageKey={`phandu_hasSeenTour:${userId}`}
-        onComplete={startPermissionFlowIfNeeded}
-        steps={[
-          {
-            target: heroRef,
-            title: "Halo, aku Phandu! 👋",
-            text: "Aku akan bantu membacakan berita terkini tentang bencana di daerahmu dan di seluruh Indonesia.",
-          },
-          {
-            target: statusRef,
-            title: "Pantau kondisi terbaru",
-            text: "Di sini kamu bisa melihat dan memantau kondisi bencana di seluruh Indonesia. Datanya terus diperbarui. Geser untuk melihat riwayatnya.",
-            showMascot: true,
-          },
-          {
-            target: mapBtnRef,
-            title: "Lihat posisimu",
-            text: "Ketuk ikon peta ini untuk melihat lokasimu terhadap gunung-gunung yang ada di Indonesia.",
-            showMascot: true,
-            roundedFull: true,
-          },
-        ]}
-      />
+      {userId && (
+        <OnboardingTour
+          storageKey={`phandu_hasSeenTour:${userId}`}
+          onComplete={startPermissionFlowIfNeeded}
+          steps={[
+            {
+              target: heroRef,
+              title: "Halo, aku Phandu! 👋",
+              text: "Aku akan bantu membacakan berita terkini tentang bencana di daerahmu dan di seluruh Indonesia.",
+            },
+            {
+              target: statusRef,
+              title: "Pantau kondisi terbaru",
+              text: "Di sini kamu bisa melihat dan memantau kondisi bencana di seluruh Indonesia. Datanya terus diperbarui. Geser untuk melihat riwayatnya.",
+              showMascot: true,
+            },
+            {
+              target: mapBtnRef,
+              title: "Lihat posisimu",
+              text: "Ketuk ikon peta ini untuk melihat lokasimu terhadap gunung-gunung yang ada di Indonesia.",
+              showMascot: true,
+              roundedFull: true,
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

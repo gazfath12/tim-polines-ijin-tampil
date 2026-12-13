@@ -20,7 +20,6 @@ export function PhanduMascot({
 
   useEffect(() => {
     if (!isSpeaking) {
-      setFrame(0);
       return;
     }
     const id = window.setInterval(() => {

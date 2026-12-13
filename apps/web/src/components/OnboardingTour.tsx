@@ -40,9 +40,14 @@ export function OnboardingTour({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const seen = window.localStorage.getItem(storageKey);
-    if (seen !== "1") {
-      setOpen(true);
-    }
+    queueMicrotask(() => {
+      if (seen !== "1") {
+        setOpen(true);
+      } else {
+        onComplete?.();
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
   // Kunci scroll halaman saat tour aktif
