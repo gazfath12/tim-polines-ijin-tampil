@@ -150,6 +150,12 @@ export default function HomePage() {
       setExpression("informing");
     }
 
+    // Langsung bicara otomatis saat masuk halaman (bekerja langsung setelah klik Masuk/Daftar)
+    if (!muted) {
+      hasGreetedRef.current = true;
+      speakWithSync(initialText);
+    }
+
     function handleFirstInteraction() {
       if (hasGreetedRef.current || muted) return;
       hasGreetedRef.current = true;
