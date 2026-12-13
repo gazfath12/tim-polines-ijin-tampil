@@ -403,14 +403,24 @@ export default function HomePage() {
           setStatusItems(mapped);
           setSelectedId(mapped[0].id);
           setExpression(STAGES[mapped[0].stageCode].expression);
+          const summary = buildSummaryFromItems(mapped);
           if (window.localStorage.getItem("phandu_onboarded") === "1") {
-            setCustomBubbleText(buildSummaryFromItems(mapped));
+            setCustomBubbleText(summary);
+            if (!muted) {
+              hasGreetedRef.current = true;
+              speakWithSync(summary);
+            }
           }
         } else {
           setStatusItems([]);
+          const emptyMsg = buildSummaryFromItems([]);
           if (window.localStorage.getItem("phandu_onboarded") === "1") {
-            setCustomBubbleText(buildSummaryFromItems([]));
+            setCustomBubbleText(emptyMsg);
             setExpression("idle");
+            if (!muted) {
+              hasGreetedRef.current = true;
+              speakWithSync(emptyMsg);
+            }
           }
         }
       } catch (err) {
@@ -449,14 +459,17 @@ export default function HomePage() {
         setCustomBubbleText(onboardingMsg);
         setExpression("idle");
         window.localStorage.setItem("phandu_onboarded", "1");
-      } else {
+        if (!muted) {
+          hasGreetedRef.current = true;
+          speakWithSync(onboardingMsg);
+        }
+      } else if (!getAuthToken()) {
         setCustomBubbleText(defaultSummary);
         setExpression("informing");
-      }
-
-      if (!muted) {
-        hasGreetedRef.current = true;
-        speakWithSync(initialText);
+        if (!muted) {
+          hasGreetedRef.current = true;
+          speakWithSync(defaultSummary);
+        }
       }
 
       void loadHomescreenData(controller.signal);
