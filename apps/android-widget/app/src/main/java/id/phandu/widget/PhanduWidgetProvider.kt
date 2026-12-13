@@ -31,11 +31,11 @@ class PhanduWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-            views.setTextViewText(R.id.widget_title, "PHANDU Â· Siaga Bencana")
-            views.setTextViewText(R.id.widget_status, "Gunung Merapi: SIAGA â†‘")
+            views.setTextViewText(R.id.widget_title, "PHANDU · Siaga Bencana")
+            views.setTextViewText(R.id.widget_status, "Gunung Merapi: SIAGA ↑")
             views.setTextViewText(
                 R.id.widget_sub,
-                "Sumber: MAGMA Indonesia, PVMBG Â· Ketuk untuk buka"
+                "Sumber: MAGMA Indonesia, PVMBG · Ketuk untuk buka"
             )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)

@@ -55,14 +55,14 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Pesisir Contoh A"
+                android:text="Gunung Merapi"
                 android:textColor="#0F172A"
                 android:textSize="11sp"
                 android:textStyle="bold" />
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Gempa berpotensi tsunami"
+                android:text="Siaga (Level III) — Naik dari Waspada"
                 android:textColor="#64748B"
                 android:textSize="9sp" />
         </LinearLayout>
@@ -98,14 +98,14 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Gunung Contoh B"
+                android:text="Gunung Semeru"
                 android:textColor="#0F172A"
                 android:textSize="11sp"
                 android:textStyle="bold" />
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Gunung api Awas"
+                android:text="Siaga (Level III) — Naik dari Waspada"
                 android:textColor="#64748B"
                 android:textSize="9sp" />
         </LinearLayout>
@@ -141,14 +141,14 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Gunung Contoh C"
+                android:text="Gunung Awu"
                 android:textColor="#0F172A"
                 android:textSize="11sp"
                 android:textStyle="bold" />
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Siaga, naik dari Waspada"
+                android:text="Siaga (Level III) — Naik dari Waspada"
                 android:textColor="#64748B"
                 android:textSize="9sp" />
         </LinearLayout>
