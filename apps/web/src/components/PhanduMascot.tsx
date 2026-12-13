@@ -50,7 +50,7 @@ export function PhanduMascot({
       {isSpeaking && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[53%] top-[58.2%] w-[14.5%] h-[10%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F25426] flex items-center justify-center"
+          className="pointer-events-none absolute left-[53.5%] top-[58.2%] w-[16.5%] h-[10.5%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F25426] flex items-center justify-center"
         >
           <svg viewBox="0 0 60 36" className="w-full h-full">
             {activeFrame === 0 && (
