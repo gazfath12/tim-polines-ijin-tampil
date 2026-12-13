@@ -7,6 +7,7 @@ export default function SafeConfirmationPage() {
     "[PHANDU — KONFIRMASI SELAMAT] Halo, saya mengonfirmasi bahwa saat ini saya dalam kondisi AMAN pasca peringatan Gunung Merapi. Lokasi terakhir saya tercatat di Kabupaten Sleman.",
   );
   const waHref = `https://wa.me/${emergencyPhone}?text=${message}`;
+  const smsHref = `sms:+${emergencyPhone}?body=${message}`;
 
   return (
     <main className="min-h-screen w-full flex flex-col items-center justify-center bg-gradient-to-b from-stage-3-container via-light-surface to-light-surface px-5 py-10">
@@ -25,14 +26,23 @@ export default function SafeConfirmationPage() {
           <PhanduMascot expression="relieved" size={160} />
         </section>
 
-        <a
-          href={waHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full min-h-14 inline-flex items-center justify-center gap-2 rounded-full bg-stage-3 px-6 py-4 text-sm font-bold text-on-stage-3 shadow-md hover:opacity-95"
-        >
-          <span>Kirim Situasi ke Kontak Tepercaya</span>
-        </a>
+        <div className="w-full flex flex-col gap-2.5">
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full min-h-14 inline-flex items-center justify-center gap-2 rounded-full bg-stage-3 px-6 py-4 text-sm font-bold text-on-stage-3 shadow-md hover:opacity-95"
+          >
+            <span>Kirim Situasi ke Kontak Tepercaya (WhatsApp)</span>
+          </a>
+
+          <a
+            href={smsHref}
+            className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-full border border-light-outline-variant bg-light-surface px-6 py-3 text-sm font-bold text-light-on-surface shadow-sm hover:bg-light-surface-container-low"
+          >
+            <span>Kirim via SMS (Alternatif Offline)</span>
+          </a>
+        </div>
 
         <article className="w-full rounded-[20px] border border-light-outline-variant bg-light-surface p-6 text-center shadow-sm flex flex-col items-center gap-2">
           <h1 className="text-base font-bold text-light-on-surface">

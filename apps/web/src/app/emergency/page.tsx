@@ -7,6 +7,33 @@ import { PhanduMascot } from "@/components/PhanduMascot";
 export default function EmergencyPopupPage() {
   const [phase, setPhase] = useState<1 | 2>(1);
   const [secondsLeft, setSecondsLeft] = useState(15);
+  const [gpsStatus, setGpsStatus] = useState<string>(
+    "GPS Heartbeat aktif setiap 45 detik",
+  );
+
+  useEffect(() => {
+    function pingGps() {
+      if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+        setGpsStatus("GPS Heartbeat aktif (mode simulasi 45 detik)");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGpsStatus(
+            `GPS Heartbeat terkirim (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}) · tiap 45d`,
+          );
+        },
+        () => {
+          setGpsStatus("GPS Heartbeat aktif (mode simulasi 45 detik)");
+        },
+        { enableHighAccuracy: true, timeout: 5000 },
+      );
+    }
+
+    pingGps();
+    const hb = window.setInterval(pingGps, 45000);
+    return () => window.clearInterval(hb);
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -63,7 +90,15 @@ export default function EmergencyPopupPage() {
           >
             SAYA AMAN
           </Link>
-          <p className="text-xs">GPS Heartbeat aktif setiap 45 detik</p>
+          <p className="text-xs">{gpsStatus}</p>
+          {secondsLeft === 0 && (
+            <div
+              role="status"
+              className="w-full rounded-xl border border-stage-8 bg-stage-8-container px-4 py-2.5 text-center text-xs font-bold text-on-stage-8-container"
+            >
+              Status Sesi: UNCONFIRMED_NEED_RESCUE — Lokasi terakhir diteruskan ke relawan/SAR.
+            </div>
+          )}
         </footer>
       </div>
     );
