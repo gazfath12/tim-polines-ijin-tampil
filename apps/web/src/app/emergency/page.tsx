@@ -212,7 +212,7 @@ function EmergencyPopupContent() {
               {mins}:{secs}
             </p>
             <p className="mt-1 text-sm font-semibold">
-              Masa Tenggang Konfirmasi (Grace Period)
+              Masa Tenggang Konfirmasi
             </p>
           </div>
           <PhanduMascot expression="critical" size={148} />
@@ -277,16 +277,6 @@ function EmergencyPopupContent() {
           <p className="rounded-full bg-emergency-dark/80 px-4 py-2 text-xs font-semibold">
             {distanceLabel}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setPhase(2);
-              setSecondsLeft(session ? session.graceRemainingSeconds : 10);
-            }}
-            className="text-xs underline opacity-90"
-          >
-            Lompat ke Fase 2 (Grace Period)
-          </button>
         </section>
 
         <section className="lg:col-span-7 rounded-[20px] bg-light-surface p-5 text-light-on-surface shadow-xl flex flex-col gap-3">
