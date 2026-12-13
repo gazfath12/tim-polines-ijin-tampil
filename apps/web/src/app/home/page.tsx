@@ -463,7 +463,7 @@ export default function HomePage() {
           hasGreetedRef.current = true;
           speakWithSync(onboardingMsg);
         }
-      } else if (!getAuthToken()) {
+      } else {
         setCustomBubbleText(defaultSummary);
         setExpression("informing");
         if (!muted) {
