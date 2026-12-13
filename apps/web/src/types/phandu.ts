@@ -38,6 +38,11 @@ export interface DisasterCardSummary {
   region: string;
   stageCode: StageCode;
   statusLabel: string;
+  hazardRadiusKm: number;
+  coordinates: {
+    latitude: number;
+    longitude: number;
+  };
   ttsScript: string;
   updatedAtWib: string;
 }

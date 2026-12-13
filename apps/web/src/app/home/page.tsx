@@ -6,7 +6,11 @@ import { Attribution } from "@/components/Attribution";
 import { PhanduMascot } from "@/components/PhanduMascot";
 import { STAGE_LIST, STAGES } from "@/lib/stages";
 import { speakIndonesian, stopSpeech } from "@/lib/tts";
-import type { DisasterCardSummary, PhanduExpression, StageCode } from "@/types/phandu";
+import type {
+  DisasterCardSummary,
+  PhanduExpression,
+  StageCode,
+} from "@/types/phandu";
 
 const MOCK_CARDS: DisasterCardSummary[] = [
   {
@@ -16,6 +20,11 @@ const MOCK_CARDS: DisasterCardSummary[] = [
     region: "DI Yogyakarta - Sleman",
     stageCode: "STAGE_4",
     statusLabel: "Waspada (Level II) ↑ Naik dari Normal",
+    hazardRadiusKm: 3.0,
+    coordinates: {
+      latitude: -7.5407,
+      longitude: 110.4457,
+    },
     ttsScript:
       "Gunung Merapi di Sleman berstatus Waspada Level 2. Tetap tenang dan pantau arahan resmi PVMBG.",
     updatedAtWib: "14:30 WIB",
@@ -27,6 +36,11 @@ const MOCK_CARDS: DisasterCardSummary[] = [
     region: "DI Yogyakarta - Gunungkidul",
     stageCode: "STAGE_1",
     statusLabel: "≈ Tidak Berpotensi Tsunami",
+    hazardRadiusKm: 50.0,
+    coordinates: {
+      latitude: -8.03,
+      longitude: 110.61,
+    },
     ttsScript:
       "Gempa magnitudo 5 koma 2 terjadi di Gunungkidul, kedalaman 10 kilometer, tidak berpotensi tsunami.",
     updatedAtWib: "14:15 WIB",
@@ -160,7 +174,7 @@ export default function HomePage() {
           </button>
         </section>
 
-        <section className="lg:col-span-7 flex flex-col gap-6">
+        <section className="lg:col-span-7 flex flex-col gap-5">
           <div
             aria-label="Matriks 8 Stage Kondisi Bencana"
             className="grid grid-cols-4 sm:grid-cols-8 gap-2 justify-items-center"
@@ -202,20 +216,24 @@ export default function HomePage() {
           <div className="flex flex-col gap-3">
             {MOCK_CARDS.map((card) => {
               const stage = STAGES[card.stageCode];
+              const mapHref = `/map?lat=${card.coordinates.latitude}&lng=${card.coordinates.longitude}&eventId=${card.id}`;
               return (
-                <button
+                <div
                   key={card.id}
-                  type="button"
-                  onClick={() => handleCardTap(card)}
-                  className="w-full text-left rounded-[20px] border border-light-outline-variant bg-light-surface p-5 shadow-sm hover:bg-light-surface-container-low transition-colors flex items-center justify-between gap-4 min-h-12"
+                  className="w-full rounded-[20px] border border-light-outline-variant bg-light-surface p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCardTap(card)}
+                    className="text-left flex flex-col gap-2 flex-1"
+                  >
                     <div>
                       <h2 className="text-base lg:text-lg font-bold text-light-on-surface">
                         {card.title}
                       </h2>
                       <p className="text-sm text-light-on-surface-variant">
-                        {card.region}
+                        {card.region} · ({card.coordinates.latitude.toFixed(4)},{" "}
+                        {card.coordinates.longitude.toFixed(4)})
                       </p>
                     </div>
                     <span
@@ -223,14 +241,35 @@ export default function HomePage() {
                     >
                       {card.statusLabel}
                     </span>
-                  </div>
-                  <span className="text-xs font-bold text-light-secondary shrink-0">
-                    Dengar TTS →
-                  </span>
-                </button>
+                  </button>
+
+                  <Link
+                    href={mapHref}
+                    className="shrink-0 inline-flex items-center justify-center min-h-12 px-4 rounded-full bg-light-primary text-light-on-primary text-xs font-bold shadow-sm hover:opacity-90"
+                  >
+                    Lihat di Peta →
+                  </Link>
+                </div>
               );
             })}
           </div>
+
+          <Link
+            href="/map"
+            className="w-full rounded-[20px] border border-light-outline-variant bg-brand-navy p-4 text-on-brand-navy shadow-sm flex items-center justify-between gap-4 hover:opacity-95"
+          >
+            <div>
+              <p className="text-xs font-semibold text-accent-teal">
+                Peta Satelit Interaktif (Dummy DIY)
+              </p>
+              <p className="text-sm font-bold">
+                Lihat Radius Merapi, Episentrum Gempa &amp; Barak Terdekat
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-light-surface px-3.5 py-2 text-xs font-bold text-light-on-surface">
+              Buka Peta →
+            </span>
+          </Link>
 
           <Attribution updatedAt="14:30 WIB" isStale={isOffline} />
         </section>
