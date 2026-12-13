@@ -24,6 +24,19 @@ const SatelliteMapClient = dynamic(
 function MapContent() {
   const searchParams = useSearchParams();
   const [legendOpen, setLegendOpen] = useState(false);
+  const [locPromptOpen, setLocPromptOpen] = useState(false);
+
+  function handleRequestMapLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocPromptOpen(false);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      () => setLocPromptOpen(false),
+      () => setLocPromptOpen(false),
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
 
   const rawLat = Number(searchParams.get("lat"));
   const rawLng = Number(searchParams.get("lng"));
@@ -59,6 +72,19 @@ function MapContent() {
               ? `Fokus: ${eventId === "merapi" ? "Gunung Merapi" : "Gempa Gunungkidul"} (${focusLat.toFixed(4)}, ${focusLng.toFixed(4)})`
               : "Esri Satellite Hybrid + Offline Ready"}
           </span>
+
+          {!locPromptOpen && (
+            <button
+              type="button"
+              onClick={() => setLocPromptOpen(true)}
+              className="inline-flex items-center gap-1.5 self-start rounded-full bg-light-primary px-3 py-1.5 text-xs font-bold text-light-on-primary shadow-md hover:opacity-90"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                my_location
+              </span>
+              <span>Aktifkan Lokasi Saya</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col items-end gap-2 pointer-events-auto">
@@ -117,6 +143,43 @@ function MapContent() {
           <Attribution updatedAt="14:30 WIB" />
         </div>
       </footer>
+      {locPromptOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5"
+        >
+          <div className="w-full max-w-sm rounded-[24px] bg-light-surface p-6 text-center shadow-2xl border border-light-outline-variant flex flex-col items-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center">
+              <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
+                location_on
+              </span>
+            </div>
+            <h2 className="text-base font-bold text-light-on-surface">
+              Aktifkan Lokasi di Peta
+            </h2>
+            <p className="text-xs text-light-on-surface-variant">
+              Izinkan akses lokasi agar peta dapat menampilkan posisimu terhadap zona bahaya dan titik kumpul terdekat.
+            </p>
+            <div className="w-full flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleRequestMapLocation}
+                className="w-full min-h-11 rounded-full bg-light-primary text-light-on-primary font-bold text-xs hover:opacity-90"
+              >
+                Izinkan Lokasi
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocPromptOpen(false)}
+                className="w-full min-h-10 rounded-full text-xs font-semibold text-light-on-surface-variant hover:bg-light-surface-container-low"
+              >
+                Nanti Saja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
