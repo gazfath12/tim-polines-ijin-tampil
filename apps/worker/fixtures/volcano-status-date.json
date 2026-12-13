@@ -1,0 +1,41 @@
+{
+  "success": true,
+  "data": [
+    {
+      "ga_code": "MER",
+      "smithsonian_id": 263100,
+      "ga_nama_gapi": "Merapi",
+      "ga_kab_gapi": "Sleman",
+      "ga_prov_gapi": "DI Yogyakarta",
+      "ga_elev_gapi": 2968,
+      "ga_lat_gapi": -7.54,
+      "ga_lon_gapi": 110.446,
+      "ga_status": 2,
+      "since": { "date": "2026-12-01" }
+    },
+    {
+      "ga_code": "SEM",
+      "smithsonian_id": 263300,
+      "ga_nama_gapi": "Semeru",
+      "ga_kab_gapi": "Lumajang",
+      "ga_prov_gapi": "Jawa Timur",
+      "ga_elev_gapi": 3676,
+      "ga_lat_gapi": -8.108,
+      "ga_lon_gapi": 112.922,
+      "ga_status": 3,
+      "since": { "date": "2026-11-20" }
+    },
+    {
+      "ga_code": "AGU",
+      "smithsonian_id": 264020,
+      "ga_nama_gapi": "Agung",
+      "ga_kab_gapi": "Karangasem",
+      "ga_prov_gapi": "Bali",
+      "ga_elev_gapi": 3142,
+      "ga_lat_gapi": -8.342,
+      "ga_lon_gapi": 115.508,
+      "ga_status": 1,
+      "since": { "date": "2026-07-14" }
+    }
+  ]
+}

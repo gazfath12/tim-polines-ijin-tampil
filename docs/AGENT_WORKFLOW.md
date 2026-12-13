@@ -1,7 +1,7 @@
 # AGENT_WORKFLOW.md — Alur Kerja Agen (PRD v2.0)
 
 Baca `AGENTS.md` lebih dulu. Dokumen ini menjelaskan siklus kerja, konvensi git, dan template
-prompt untuk mengeksekusi fitur `F1`–`F12` pada stack **Next.js + Laravel 12 + PostgreSQL/PostGIS + Redis**.
+prompt untuk mengeksekusi fitur `F1`–`F12` pada stack **Next.js + Express.js + Cloudflare Worker + Supabase PostGIS** (ADR-011).
 
 ---
 
@@ -13,7 +13,7 @@ prompt untuk mengeksekusi fitur `F1`–`F12` pada stack **Next.js + Laravel 12 +
 4. **Implementasi kecil & teruji.** Satu tugas = satu branch = satu commit Conventional Commits.
 5. **Verifikasi:**
    - Frontend (`apps/web`): `pnpm lint && pnpm typecheck && pnpm test`
-   - Backend (`apps/api`): `./vendor/bin/pint --test && php artisan test`
+   - Backend (`apps/api`, `apps/worker`): `pnpm -C apps/api lint && pnpm -C apps/api typecheck && pnpm -C apps/api test && pnpm -C apps/worker typecheck && pnpm -C apps/worker test`
 6. **Laporkan** menggunakan format `AGENTS.md` §13.
 
 ---
@@ -31,13 +31,13 @@ prompt untuk mengeksekusi fitur `F1`–`F12` pada stack **Next.js + Laravel 12 +
 
 ## 3. Template Prompt Bertahap (MVP Hackathon)
 
-### P0 — Scaffold Monorepo & Docker (`apps/web`, `apps/api`)
+### P0 — Scaffold Workspace (`apps/api`, `apps/worker`, `supabase/`)
 ```
 Fitur: setup — scaffold
-Baca AGENTS.md, PRD.md, docs/ARCHITECTURE.md. Siapkan docker-compose.yml (PostgreSQL+PostGIS, Redis),
-apps/web (Next.js App Router, TypeScript strict, Tailwind CSS, ESLint, Prettier, Vitest), dan
-apps/api (Laravel 12 PHP 8.3+, Pint, Pest/PHPUnit). Tambahkan .env.example tanpa secret dan
-perbarui docs/DEPENDENCIES.md. Tulis rencana dulu.
+Baca AGENTS.md, PRD.md, docs/ARCHITECTURE.md. Siapkan pnpm workspace (apps/api + apps/worker; apps/web
+memakai npm sendiri), Supabase CLI (supabase/config.toml + migrations PostGIS), apps/api (Express 5 +
+TypeScript strict, zod, Vitest, ESLint), dan apps/worker (Cloudflare Worker + wrangler + KV + Vitest).
+Tambahkan .env.example/.dev.vars.example tanpa secret dan perbarui docs/DEPENDENCIES.md. Tulis rencana dulu.
 ```
 
 ### P1 — Database Schema & Auth Lengkap (`F1`)
@@ -54,10 +54,10 @@ Test lengkap di backend & frontend.
 ### P2 — Integrasi MAGMA Terpusat, 8 Stage & TTS Script (`F3`, `F4`)
 ```
 Fitur: F3/F4 — MAGMA Poller & 8 Stage
-Di apps/api: ikuti docs/BACKEND_PATTERNS.md & docs/MAGMA_API.md. Bangun MagmaClient (mode mock dari
-fixtures/ & live via Redis Bearer token maks 1 login/jam), PollMagmaCommand (interval >= 15-30s,
-handle 401/403/429), StageTransitionMapper (STAGE_1..STAGE_8 sesuai PRD §3.3), dan TtsScriptService
-(Template Kalimat Deterministik). Test normalisasi fixture dan pemetaan 8 Stage.
+Di apps/worker: ikuti docs/BACKEND_PATTERNS.md & docs/MAGMA_API.md. Bangun MagmaClient (mode mock dari
+apps/worker/fixtures/ & live via Bearer token di Cloudflare KV, maks 1 login/jam), cron sync (interval
+>= 15-30s, handle 401/403/429), StageTransitionMapper (STAGE_1..STAGE_8 sesuai PRD §3.3), dan
+TtsScriptService (Template Kalimat Deterministik). Test normalisasi fixture dan pemetaan 8 Stage.
 ```
 
 ### P3 — Geofencing Radius & Heartbeat Lokasi (`F4`)
@@ -89,8 +89,9 @@ dan titik kumpul/TES pilot DIY. Tambahkan Web Push notifikasi darurat yang langs
 ```
 Fitur: F6 — Emergency Popup & Dead-Man's Switch
 Di apps/api: EvacuationTimerService (v_user 0.75 vs 1.00 m/s, d_keluar, T_evak min 10m & plafon
-20/35/45m, Grace Period 5m), DispatchUnconfirmedEvacuationJob di Redis Queue (set UNCONFIRMED_NEED_RESCUE),
-GET /api/v1/evacuation/active, POST /api/v1/evacuation/{sessionId}/confirm-safe (cek BOLA,
+20/35/45m, Grace Period 5m), cron Dead-Man's Switch di apps/worker via RPC Supabase
+process_expired_evacuations() (set UNCONFIRMED_NEED_RESCUE), GET /api/v1/evacuation/active,
+POST /api/v1/evacuation/{sessionId}/confirm-safe (cek BOLA,
 SAFE_EVACUATED vs SAFE_AT_SHELTER), dan GET /api/v1/volunteer/rescue-feed.
 Di apps/web: Popup Darurat Fase 1 & Fase 2 + GPS heartbeat 45 detik. Test semua skenario timer & timeout.
 ```
@@ -113,7 +114,7 @@ terisolasi dari data produksi dan berlabel [SIMULASI DEMO].
 
 ### P9 — Audit Keamanan & Finalisasi
 ```
-Jalankan gitleaks, composer audit, pnpm audit, Pint, PHPUnit/Pest, ESLint, tsc --noEmit, Vitest.
+Jalankan gitleaks, pnpm audit, ESLint, tsc --noEmit, dan Vitest (`apps/api` + `apps/worker`).
 Lengkapi docs/DEPENDENCIES.md, docs/AI_USAGE.md, docs/SECURITY_AUDIT.md, dan README.md.
 ```
 

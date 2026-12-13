@@ -51,7 +51,7 @@ Status awal fitur implementasi: `TODO` (ubah ke `DONE` setelah acceptance criter
 - **Rujukan:** `PRD.md` §3.4, §4.2, §6 (`POST /api/v1/locations/heartbeat`).
 - **Acceptance:**
   - Seluruh kredensial (`MAGMA_APP_ID`, `MAGMA_SECRET_KEY`, Bearer token) hanya di backend; tidak pernah terekspos ke `apps/web`.
-  - Token login MAGMA disimpan di Redis (maks 1 login sukses/jam); polling terpusat ≥ 15–30 detik (tidak pernah < 3 detik); mematuhi kuota 60 req/menit dan 5.000 req/hari; menangani 401/403/429 dengan aman. Mode `MAGMA_MODE=mock` berjalan penuh dengan fixture.
+  - Token login MAGMA disimpan di Cloudflare KV `MAGMA_CACHE` (maks 1 login sukses/jam); polling terpusat ≥ 15–30 detik (tidak pernah < 3 detik); mematuhi kuota 60 req/menit dan 5.000 req/hari; menangani 401/403/429 dengan aman. Mode `MAGMA_MODE=mock` berjalan penuh dengan fixture di `apps/worker/fixtures/`.
   - Penentu utama zona bahaya memakai jarak geospasial (`PostGIS ST_DWithin` / Haversine) dari sumber bencana/KRB lintas batas administratif kabupaten/provinsi; kesamaan kabupaten hanya filter sekunder banner kewaspadaan wilayah.
   - Radius Merapi: Level I (`0–1 km`), II (`≤ 3 km`), III (`≤ 5–7 km` KRB III), IV (`≤ 15–20 km`), atau nilai radius resmi terbaru dari payload MAGMA bila tersedia.
   - Radius Gempa/Tsunami: Non-Tsunami (`≤ 50 km` M 5.0–5.9 / `≤ 150 km` M ≥ 6.0 — panduan penyelamatan tanpa timer relawan); Tsunami (`≤ 3 km` garis pantai / elevasi `< 20 mdpl` di kabupaten pesisir terdampak — Popup Darurat Kritis).
@@ -75,8 +75,8 @@ Status awal fitur implementasi: `TODO` (ubah ke `DONE` setelah acceptance criter
     - $T_{\text{evak}} = \min(T_{\text{plafon}}, \max(10\text{ menit}, \lceil d_{\text{keluar}} / v_{\text{user}} \rceil))$ dengan plafon `20m` (Tsunami & Awas `<7 km`), `35m` (Awas `7–20 km`), `45m` (Siaga KRB III).
   - **Fase 2 (Grace Period 5 Menit):** Saat $T_{\text{evak}} = 00:00$, masuk masa tenggang 5 menit dengan audio/getar intensif.
   - Klik **"Saya Aman"** (Fase 1/2): mencatat `SAFE_EVACUATED` (jika GPS di luar radius) atau `SAFE_AT_SHELTER` (jika GPS masih di dalam radius), menghentikan job dispatch, dan membuka Popup Layar Selamat. Wajib cek kepemilikan sesi (anti-BOLA).
-  - **Server-Side Dead-Man's Switch:** Aplikasi mengirim GPS heartbeat tiap 45 detik; bila `T_evak + 5 menit` habis tanpa konfirmasi (meski HP mati/offline), Redis delayed job di server mengubah status menjadi **`UNCONFIRMED_NEED_RESCUE`** (dilarang melabeli "Meninggal/Tidak Selamat") dan meneruskan paket data darurat ke `/api/v1/volunteer/rescue-feed`.
-- **Test:** kalkulasi timer semua skenario umur & jarak, konfirmasi aman di dalam vs luar radius, BOLA check, eksekusi delayed job Redis saat timeout.
+  - **Server-Side Dead-Man's Switch:** Aplikasi mengirim GPS heartbeat tiap 45 detik; bila `T_evak + 5 menit` habis tanpa konfirmasi (meski HP mati/offline), cron `apps/worker` memanggil RPC Supabase `process_expired_evacuations()` untuk mengubah status menjadi **`UNCONFIRMED_NEED_RESCUE`** (dilarang melabeli "Meninggal/Tidak Selamat") dan meneruskan paket data darurat ke `/api/v1/volunteer/rescue-feed`.
+- **Test:** kalkulasi timer semua skenario umur & jarak, konfirmasi aman di dalam vs luar radius, BOLA check, dan eksekusi RPC `process_expired_evacuations()` saat timeout.
 
 ### F7 — Popup Layar Selamat (Post-Confirmation Screen)
 - **Rujukan:** `PRD.md` §3.7, §6 (`GET /api/v1/stats/safe-count?regency={nama}`).

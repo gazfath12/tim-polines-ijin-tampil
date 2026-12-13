@@ -20,3 +20,8 @@ apps/api/storage/framework/views/*
 references/*.pdf
 references/*kredensial*
 references/*Kredensial*
+.codegraph
+
+# Supabase CLI link/config state (contains project refs)
+supabase/.temp/
+supabase/.branches/

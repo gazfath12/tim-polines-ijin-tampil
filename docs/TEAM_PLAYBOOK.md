@@ -11,11 +11,11 @@ Dokumen ini menjadi panduan praktis bagi seluruh **5 anggota tim** (3 Engineer +
 
 ### Engineer 1 — Backend, Geospatial & Dead-Man's Switch (`apps/api`)
 - **Tanggung Jawab:**
-  - Setup `docker-compose.yml` (PostgreSQL + PostGIS, Redis) & struktur Laravel 12 (`apps/api`).
+  - Setup pnpm workspace, Supabase CLI lokal (PostgreSQL + PostGIS), struktur Express.js (`apps/api`) & Cloudflare Worker (`apps/worker`).
   - Migrasi database sesuai `PRD.md` §5 (`users`, `user_locations`, `disaster_events`, `evacuation_sessions`, `mitigation_guides`, `api_sync_logs`).
   - Autentikasi (`/api/v1/auth/*`): 7 field registrasi, validasi 16 digit NIK, enkripsi **AES-256** (`nik_encrypted`) + `nik_hash` (SHA-256), `bcrypt` password, `emergency_contact_phone !== phone_number`, dan sesi 30 hari.
-  - Integrasi terpusat MAGMA Open API v2 (`MagmaClient`, `PollMagmaCommand` interval ≥ 15–30s, Redis token cache maks 1 login/jam, penanganan `401/403/429`, dan mode `MAGMA_MODE=mock`).
-  - `StageTransitionMapper` (`STAGE_1`..`STAGE_8`), `TtsScriptService` (Template Kalimat Deterministik), `GeofenceService` (`PostGIS ST_DWithin` lintas kabupaten), `EvacuationTimerService`, dan `DispatchUnconfirmedEvacuationJob` (Redis Queue → `UNCONFIRMED_NEED_RESCUE`).
+  - Integrasi terpusat MAGMA Open API v2 (`MagmaClient` di `apps/worker`, cron sync interval ≥ 15–30s, token cache Cloudflare KV maks 1 login/jam, penanganan `401/403/429`, dan mode `MAGMA_MODE=mock`).
+  - `StageTransitionMapper` (`STAGE_1`..`STAGE_8`), `TtsScriptService` (Template Kalimat Deterministik), `GeofenceService` (`PostGIS ST_DWithin` lintas kabupaten), `EvacuationTimerService`, dan cron `process_expired_evacuations()` via Supabase RPC (`UNCONFIRMED_NEED_RESCUE`).
   - Endpoint `/api/v1/homescreen`, `/api/v1/disasters/{id}/tts`, `/api/v1/locations/heartbeat`, `/api/v1/evacuation/active`, `/api/v1/evacuation/{sessionId}/confirm-safe` (anti-BOLA), `/api/v1/stats/safe-count`, `/api/v1/volunteer/rescue-feed`, dan mode `[SIMULASI DEMO]`.
 
 ### Engineer 2 — Frontend Core, Karakter Phandu & TTS (`apps/web`)
@@ -42,7 +42,7 @@ Dokumen ini menjadi panduan praktis bagi seluruh **5 anggota tim** (3 Engineer +
 - **Tanggung Jawab:**
   - Kurasi teks panduan evakuasi resmi PVMBG/BNPB dan verifikasi skrip Template Kalimat Deterministik TTS Bahasa Indonesia.
   - Pengelolaan papan Trello (`tim polines ijin tampil`), koordinasi kepatuhan **Peraturan & Ketentuan Teknis MAGMA API Hackathon 2026** (atribusi `"MAGMA Indonesia, PVMBG"`, disclaimer non-kanal-resmi, HKI, lisensi open source runtime).
-  - Menjalankan audit akhir (`gitleaks`, `pnpm audit`, `composer audit`, test suite), melengkapi `docs/DEPENDENCIES.md`, `docs/AI_USAGE.md`, `docs/SECURITY_AUDIT.md`, `README.md`, serta merekam video demo 2–3 menit sebelum **14 Desember 2026**.
+  - Menjalankan audit akhir (`gitleaks`, `pnpm audit`, test suite), melengkapi `docs/DEPENDENCIES.md`, `docs/AI_USAGE.md`, `docs/SECURITY_AUDIT.md`, `README.md`, serta merekam video demo 2–3 menit sebelum **14 Desember 2026**.
 
 ---
 

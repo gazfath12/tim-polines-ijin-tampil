@@ -22,7 +22,7 @@ catatan historis (ditandai **Digantikan** bila sudah ada keputusan baru dari `PR
 
 **Status:** Diterima (Masih Berlaku).
 **Konteks:** Kredensial MAGMA belum dibagikan atau memiliki batas kuota 5.000 req/hari bersama.
-**Keputusan:** `MAGMA_MODE=mock` membaca `apps/api/fixtures/` sebagai default pengembangan lokal dan pengujian otomatis. `MAGMA_MODE=live` hanya diaktifkan dengan kredensial resmi di backend.
+**Keputusan:** `MAGMA_MODE=mock` membaca `apps/worker/fixtures/` sebagai default pengembangan lokal dan pengujian otomatis. `MAGMA_MODE=live` hanya diaktifkan dengan kredensial resmi di backend.
 **Konsekuensi:** Seluruh fitur P0 harus berjalan penuh pada mode mock tanpa menyentuh server PVMBG.
 
 ## ADR-004 — Tanpa akun pengguna di server (Iterasi v1/v2.1 Awal)
@@ -34,9 +34,9 @@ catatan historis (ditandai **Digantikan** bila sudah ada keputusan baru dari `PR
 
 ## ADR-005 — Centralized polling + cache berbasis hash
 
-**Status:** Diperbarui oleh `PRD.md` v2.0 §4.2 (Laravel Scheduler + PostgreSQL/PostGIS + Redis).
+**Status:** Digantikan oleh **ADR-011** (Express.js + Cloudflare Worker + Supabase). Catatan historis.
 **Konteks:** Batas 60 req/menit dan 5.000 req/hari per `app_id`; login maks 1x/jam.
-**Keputusan:** Backend Laravel melakukan centralized polling terjadwal (interval ≥ 15–30 detik) dan menyimpan Bearer token serta cache di Redis/PostgreSQL.
+**Keputusan Awal:** Backend Laravel melakukan centralized polling terjadwal (interval ≥ 15–30 detik) dan menyimpan Bearer token serta cache di Redis/PostgreSQL.
 
 ## ADR-006 — Atribusi & akurasi sebagai batas keras
 
@@ -90,3 +90,10 @@ catatan historis (ditandai **Digantikan** bila sudah ada keputusan baru dari `PR
 2. **`apps/worker` (Cloudflare Worker + KV):** Cron 1 menit untuk sinkronisasi MAGMA API v2 (token cache KV maks 1x/jam) dan sweep `process_expired_evacuations()` (`FOR UPDATE SKIP LOCKED`).
 3. **Supabase (`phandu-db`):** PostgreSQL + PostGIS + Supavisor Pooler + Realtime.
 **Konsekuensi:** Seluruh codebase `apps/web`, `apps/api`, dan `apps/worker` seragam memakai TypeScript, hemat biaya (free tier), dan tetap memenuhi seluruh kontrak `PRD.md` v2.0.
+
+## ADR-012 — Skrip Operasional Sekali-Jalan Boleh Memanggil MAGMA
+
+**Status:** Diterima (pengecualian terdokumentasi untuk `scripts/*`).
+**Konteks:** Aturan runtime `AGENTS.md` §3.1 membatasi egress MAGMA hanya ke `apps/worker`. Namun data referensi statis (mis. daftar gunung api + koordinat dari `/api/v2/volcano/list`) perlu dimuat sekali ke database dan tidak cocok dijadikan polling cron.
+**Keputusan:** Skrip operasional manual di `scripts/` (`magma-login.sh`, `inject-volcanoes.sh`) **diperbolehkan** memanggil `vsi.esdm.go.id` secara langsung untuk tugas sekali-jalan (login manual, backfill data referensi). Skrip ini bukan runtime: tidak dijalankan oleh `apps/api`, `apps/web`, maupun `apps/worker`, dan tidak dipanggil dari kode aplikasi.
+**Konsekuensi:** Aturan single-egress untuk runtime tetap berlaku. Kredensial tetap hanya di environment/prompt, tidak dicetak ke log, tidak di-commit. Setiap penambahan skrip MAGMA baru wajib merujuk ADR ini.

@@ -1,0 +1,323 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { sweepExpiredEvacuations } from "./deadManSweep.js";
+import {
+  fetchMagmaJson,
+  MagmaAuthError,
+  MagmaRateLimitError,
+  MAGMA_PATHS,
+  type MagmaDeps,
+} from "./magmaClient.js";
+import type {
+  EarthquakeLatestData,
+  EarthquakeLatestResponse,
+  VolcanoStatusDateResponse,
+  VolcanoStatusItem,
+} from "./magmaTypes.js";
+import {
+  levelNameToNumber,
+  levelNumberToName,
+  mapEarthquakeStage,
+  mapVolcanoStage,
+  normalizeLevel,
+} from "./stageMapper.js";
+import { createSupabase } from "./supabase.js";
+import { buildEarthquakeTts, buildVolcanoTts } from "./ttsScript.js";
+import type { Env } from "./types.js";
+
+export interface SyncDeps {
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+}
+
+function toMagmaDeps(deps: SyncDeps): MagmaDeps {
+  return {
+    fetchImpl: deps.fetchImpl,
+    now: deps.now ? () => deps.now!().getTime() : undefined,
+  };
+}
+
+type SyncStatus = "SUCCESS" | "ERROR" | "RATE_LIMITED";
+
+const MERAPI_RADIUS_BY_LEVEL: Record<number, number> = {
+  1: 1,
+  2: 3,
+  3: 5,
+  4: 15,
+};
+
+function hazardRadiusForVolcano(code: string, level: number): number | null {
+  if (code.toUpperCase() !== "MER") {
+    return null;
+  }
+  return MERAPI_RADIUS_BY_LEVEL[normalizeLevel(level) ?? 1] ?? null;
+}
+
+function hazardRadiusForEarthquake(
+  magnitude: number,
+  tsunamiPotential: boolean,
+): number | null {
+  if (tsunamiPotential) {
+    return null;
+  }
+  if (magnitude >= 6) {
+    return 150;
+  }
+  if (magnitude >= 5) {
+    return 50;
+  }
+  return null;
+}
+
+async function logSync(
+  supabase: SupabaseClient | null,
+  endpoint: string,
+  status: SyncStatus,
+  syncedAt: Date,
+  message?: string,
+): Promise<void> {
+  if (!supabase) {
+    return;
+  }
+  const { error } = await supabase.from("api_sync_logs").insert({
+    endpoint,
+    status,
+    message: message ?? null,
+    synced_at: syncedAt.toISOString(),
+  });
+  if (error) {
+    console.error(`failed to write api_sync_logs for ${endpoint}: ${error.message}`);
+  }
+}
+
+async function getPreviousLevel(
+  supabase: SupabaseClient,
+  externalId: string,
+): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("disaster_events")
+    .select("current_level")
+    .eq("magma_external_id", externalId)
+    .order("synced_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to read previous level for ${externalId}: ${error.message}`);
+  }
+  return levelNameToNumber(data?.current_level as string | undefined);
+}
+
+function regionLabel(item: VolcanoStatusItem): string {
+  const parts = [item.ga_kab_gapi, item.ga_prov_gapi].filter(
+    (part): part is string => Boolean(part),
+  );
+  return parts.length > 0 ? parts.join(", ") : "Indonesia";
+}
+
+async function upsertVolcano(
+  supabase: SupabaseClient,
+  item: VolcanoStatusItem,
+  syncedAt: Date,
+): Promise<void> {
+  const previousLevel = await getPreviousLevel(supabase, item.ga_code);
+  const mapping = mapVolcanoStage(previousLevel, item.ga_status);
+
+  const { error } = await supabase.from("disaster_events").upsert(
+    {
+      magma_external_id: item.ga_code,
+      category: "VOLCANO",
+      title: `Gunung ${item.ga_nama_gapi}`,
+      previous_level:
+        previousLevel !== null ? levelNumberToName(previousLevel) : null,
+      current_level: levelNumberToName(item.ga_status),
+      stage_code: mapping.code,
+      magnitude: null,
+      tsunami_potential: false,
+      hazard_radius_km: hazardRadiusForVolcano(item.ga_code, item.ga_status),
+      latitude: item.ga_lat_gapi ?? null,
+      longitude: item.ga_lon_gapi ?? null,
+      province_name: item.ga_prov_gapi ?? null,
+      regency_name: item.ga_kab_gapi ?? null,
+      simplified_tts_script: buildVolcanoTts({
+        name: item.ga_nama_gapi,
+        region: regionLabel(item),
+        level: item.ga_status,
+      }),
+      official_published_at: item.since?.date ?? null,
+      synced_at: syncedAt.toISOString(),
+    },
+    { onConflict: "magma_external_id" },
+  );
+
+  if (error) {
+    throw new Error(`Failed to upsert volcano ${item.ga_code}: ${error.message}`);
+  }
+}
+
+async function syncVolcanoes(
+  env: Env,
+  supabase: SupabaseClient | null,
+  syncedAt: Date,
+  deps: SyncDeps,
+): Promise<void> {
+  try {
+    const response = await fetchMagmaJson<VolcanoStatusDateResponse>(
+      env,
+      MAGMA_PATHS.volcanoStatusDate,
+      toMagmaDeps(deps),
+    );
+
+    if (!supabase) {
+      await logSync(supabase, "volcano/list/status-date", "SUCCESS", syncedAt, "persistence skipped (no Supabase)");
+      return;
+    }
+
+    for (const item of response.data ?? []) {
+      await upsertVolcano(supabase, item, syncedAt);
+    }
+
+    await logSync(supabase, "volcano/list/status-date", "SUCCESS", syncedAt);
+  } catch (error) {
+    const status: SyncStatus =
+      error instanceof MagmaRateLimitError ? "RATE_LIMITED" : "ERROR";
+    const message =
+      error instanceof Error ? error.message : "Unknown MAGMA sync error";
+    if (error instanceof MagmaAuthError) {
+      console.error("MAGMA auth error; data marked stale, no retry loop");
+    }
+    await logSync(supabase, "volcano/list/status-date", status, syncedAt, message);
+    throw error;
+  }
+}
+
+function toNumber(value: number | string | undefined): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+async function upsertEarthquake(
+  supabase: SupabaseClient,
+  data: EarthquakeLatestData,
+  syncedAt: Date,
+): Promise<void> {
+  const magnitude = toNumber(data.magnitude);
+  const depthKm = toNumber(data.kedalaman);
+  const latitude = toNumber(data.latitude);
+  const longitude = toNumber(data.longitude);
+  const tsunamiPotential = Boolean(data.berpotensi_tsunami);
+  const mapping = mapEarthquakeStage(tsunamiPotential);
+  const location =
+    data.lokasi ?? data.kota_terdekat ?? data.judul ?? "Indonesia";
+
+  if (magnitude === null || depthKm === null) {
+    throw new Error("Earthquake payload is missing magnitude or depth");
+  }
+
+  const externalId = `EQ-${data.id ?? data.local_datetime ?? syncedAt.getTime()}`;
+
+  const { error } = await supabase.from("disaster_events").upsert(
+    {
+      magma_external_id: externalId,
+      category: "EARTHQUAKE",
+      title: data.judul ?? `Gempa M ${magnitude} - ${location}`,
+      previous_level: null,
+      current_level: null,
+      stage_code: mapping.code,
+      magnitude,
+      tsunami_potential: tsunamiPotential,
+      hazard_radius_km: hazardRadiusForEarthquake(magnitude, tsunamiPotential),
+      latitude,
+      longitude,
+      province_name: null,
+      regency_name: data.kota_terdekat ?? null,
+      simplified_tts_script: buildEarthquakeTts({
+        magnitude,
+        depthKm,
+        location,
+        tsunamiPotential,
+      }),
+      official_published_at: data.local_datetime ?? data.date ?? null,
+      synced_at: syncedAt.toISOString(),
+    },
+    { onConflict: "magma_external_id" },
+  );
+
+  if (error) {
+    throw new Error(`Failed to upsert earthquake ${externalId}: ${error.message}`);
+  }
+}
+
+async function syncEarthquake(
+  env: Env,
+  supabase: SupabaseClient | null,
+  syncedAt: Date,
+  deps: SyncDeps,
+): Promise<void> {
+  try {
+    const response = await fetchMagmaJson<EarthquakeLatestResponse>(
+      env,
+      MAGMA_PATHS.earthquakeLatest,
+      toMagmaDeps(deps),
+    );
+
+    if (!response.data) {
+      await logSync(supabase, "earthquake-tsunami/latest", "SUCCESS", syncedAt, "no data");
+      return;
+    }
+    if (!supabase) {
+      await logSync(supabase, "earthquake-tsunami/latest", "SUCCESS", syncedAt, "persistence skipped (no Supabase)");
+      return;
+    }
+
+    await upsertEarthquake(supabase, response.data, syncedAt);
+    await logSync(supabase, "earthquake-tsunami/latest", "SUCCESS", syncedAt);
+  } catch (error) {
+    const status: SyncStatus =
+      error instanceof MagmaRateLimitError ? "RATE_LIMITED" : "ERROR";
+    const message =
+      error instanceof Error ? error.message : "Unknown MAGMA sync error";
+    await logSync(supabase, "earthquake-tsunami/latest", status, syncedAt, message);
+    throw error;
+  }
+}
+
+/**
+ * One cron tick: centralised MAGMA sync (priority 1) + Dead-Man's Switch sweep.
+ * Each task is isolated so a MAGMA failure never blocks the sweep.
+ */
+export async function runScheduledSync(
+  env: Env,
+  deps: SyncDeps = {},
+): Promise<void> {
+  const syncedAt = deps.now?.() ?? new Date();
+  const supabase = createSupabase(env);
+
+  const tasks: Array<[string, () => Promise<void>]> = [
+    ["volcano/list/status-date", () => syncVolcanoes(env, supabase, syncedAt, deps)],
+    ["earthquake-tsunami/latest", () => syncEarthquake(env, supabase, syncedAt, deps)],
+  ];
+
+  for (const [label, task] of tasks) {
+    try {
+      await task();
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unknown sync error";
+      console.error(`sync task ${label} failed: ${message}`);
+    }
+  }
+
+  try {
+    await sweepExpiredEvacuations(env);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown sweep error";
+    console.error(`dead-man switch sweep failed: ${message}`);
+  }
+}

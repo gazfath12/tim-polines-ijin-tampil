@@ -11,14 +11,15 @@ description: Implement a PHANDU feature (F1–F12) end-to-end following AGENTS.m
 2. **Read the rules first:** `AGENTS.md` (source of truth) + `PRD.md` v2.0, `docs/ARCHITECTURE.md`,
    `docs/MAGMA_API.md` (data), `docs/BACKEND_PATTERNS.md` (`apps/api`), `docs/UI_UX.md` (`apps/web`).
 3. **Write a plan ≤ 6 points** in chat: files to touch, tests to add, risks.
-4. **Respect module boundaries:** `apps/api` (Laravel 12 + PostGIS + Redis) is the ONLY module allowed
-   to call `vsi.esdm.go.id`; `apps/web` (Next.js App Router) calls `/api/v1/*` only.
+4. **Respect module boundaries:** `apps/worker` (Cloudflare Worker) is the ONLY module allowed
+   to call `vsi.esdm.go.id`; `apps/api` (Express + Supabase) reads Postgres/PostGIS; `apps/web`
+   (Next.js App Router) calls `/api/v1/*` only.
 5. **Enforce security & accuracy invariants:** AES-256 NIK + `nik_hash`, bcrypt password, BOLA check on
    evacuation confirmation, `ST_DWithin` radius across regency borders, 8-Stage badges with direction icons,
    `speechSynthesis.cancel()` on disaster click, and `UNCONFIRMED_NEED_RESCUE` on timeout.
 6. **Verify:**
    - Frontend: `pnpm lint && pnpm typecheck && pnpm test`
-   - Backend: `./vendor/bin/pint --test && php artisan test`
+   - Backend: `pnpm -C apps/api lint && pnpm -C apps/api typecheck && pnpm -C apps/api test && pnpm -C apps/worker typecheck && pnpm -C apps/worker test`
 7. **Report** using the format in `AGENTS.md` §13.
 
 ## Hard stops
