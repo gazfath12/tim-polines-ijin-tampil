@@ -89,10 +89,16 @@ const STATUS_ITEMS: StatusCardItem[] = [
   },
 ];
 
+const ONBOARDING_TEXT =
+  "Halo! Selamat datang di PHANDU. Saya akan memandu kamu saat bencana: ketuk kartu status di bawah untuk mendengar informasi wilayah, buka ikon peta di atas untuk melihat zona bahaya dan titik kumpul terdekat, dan tekan tombol darurat jika ada peringatan evakuasi.";
+
+const RETURNING_SUMMARY_TEXT =
+  "Halo! Saat ini terpantau beberapa wilayah bencana aktif: Pesisir Contoh A (Tsunami), Gunung Contoh B (Awas), dan Gunung Contoh C (Siaga ↑). Ketuk kartu di bawah untuk mendengar detail tiap wilayah.";
+
 const PHANDU_CYCLE: Array<{ expression: PhanduExpression; text: string }> = [
   {
     expression: "informing",
-    text: "Halo! Di daerahmu, Gunung Contoh C, status gunung api SIAGA ↑ naik dari Waspada. Ikuti arahan petugas.",
+    text: RETURNING_SUMMARY_TEXT,
   },
   {
     expression: "idle",
@@ -117,12 +123,28 @@ export default function HomePage() {
   const [scrollPct, setScrollPct] = useState(0);
   const hasGreetedRef = useRef(false);
 
-  // Auto-sapa pada sentuhan pertama di halaman agar interaktif tanpa user harus menekan tombol khusus
+  // Cek apakah kunjungan pertama setelah login (panduan cara pakai) atau kunjungan ke-2+ (ringkasan wilayah bencana)
   useEffect(() => {
+    const isReturning =
+      typeof window !== "undefined" &&
+      window.localStorage.getItem("phandu_onboarded") === "1";
+
+    const initialText = isReturning ? RETURNING_SUMMARY_TEXT : ONBOARDING_TEXT;
+    if (!isReturning) {
+      setCustomBubbleText(ONBOARDING_TEXT);
+      setExpression("idle");
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("phandu_onboarded", "1");
+      }
+    } else {
+      setCustomBubbleText(RETURNING_SUMMARY_TEXT);
+      setExpression("informing");
+    }
+
     function handleFirstInteraction() {
       if (hasGreetedRef.current || muted) return;
       hasGreetedRef.current = true;
-      speakWithSync(PHANDU_CYCLE[0].text);
+      speakWithSync(initialText);
     }
     window.addEventListener("pointerdown", handleFirstInteraction, { once: true });
     return () => window.removeEventListener("pointerdown", handleFirstInteraction);
