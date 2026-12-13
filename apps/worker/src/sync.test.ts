@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normalizeVolcanoStatusResponse, resolveVolcanoCoordinates } from "./sync.js";
+import {
+  normalizeVolcanoStatusResponse,
+  resolveVolcanoCoordinates,
+  volcanoUpsertRow,
+} from "./sync.js";
 import type { VolcanoReference } from "./sync.js";
 import type { VolcanoStatusItem } from "./magmaTypes.js";
 
@@ -115,5 +119,66 @@ describe("normalizeVolcanoStatusResponse", () => {
     );
     expect(result.items).toEqual([]);
     expect(result.missingNames).toEqual(["Tidak Dikenal"]);
+  });
+});
+
+describe("volcanoUpsertRow", () => {
+  const syncedAt = new Date("2026-12-13T10:00:00.000Z");
+  const references = new Map([
+    ["MER", { latitude: -7.542, longitude: 110.442 }],
+  ]);
+
+  it("builds an Awas row with transition metadata", () => {
+    const row = volcanoUpsertRow(
+      {
+        ga_code: "MER",
+        ga_nama_gapi: "Merapi",
+        ga_kab_gapi: "Sleman",
+        ga_prov_gapi: "DI Yogyakarta",
+        ga_status: 4,
+      },
+      syncedAt,
+      references,
+      3,
+    );
+
+    expect(row).toMatchObject({
+      magma_external_id: "MER",
+      current_level: "AWAS",
+      previous_level: "SIAGA",
+      stage_code: "STAGE_8",
+      hazard_radius_km: 15,
+      latitude: -7.542,
+      longitude: 110.442,
+      synced_at: "2026-12-13T10:00:00.000Z",
+    });
+  });
+
+  it("treats a missing previous level as no transition", () => {
+    const row = volcanoUpsertRow(
+      { ga_code: "MER", ga_nama_gapi: "Merapi", ga_status: 2 },
+      syncedAt,
+      references,
+      null,
+    );
+
+    expect(row).toMatchObject({
+      previous_level: null,
+      current_level: "WASPADA",
+      stage_code: "STAGE_4",
+      hazard_radius_km: 3,
+    });
+  });
+
+  it("leaves non-Merapi hazard radius null", () => {
+    const row = volcanoUpsertRow(
+      { ga_code: "SMR", ga_nama_gapi: "Semeru", ga_status: 3 },
+      syncedAt,
+      new Map(),
+      2,
+    );
+
+    expect(row.hazard_radius_km).toBeNull();
+    expect(row.stage_code).toBe("STAGE_6");
   });
 });
