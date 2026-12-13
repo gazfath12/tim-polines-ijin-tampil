@@ -510,24 +510,6 @@ export default function HomePage() {
           >
             [SIMULASI DEMO] Peringatan Darurat
           </Link>
-          {!locGranted && (
-            <button
-              type="button"
-              onClick={handleEnableLocation}
-              className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface px-3.5 py-1.5 text-xs font-bold text-light-primary hover:bg-light-surface-container-low"
-            >
-              Aktifkan Lokasi
-            </button>
-          )}
-          {notifPerm !== "granted" && (
-            <button
-              type="button"
-              onClick={handleEnableNotif}
-              className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface px-3.5 py-1.5 text-xs font-bold text-light-primary hover:bg-light-surface-container-low"
-            >
-              Aktifkan Notifikasi
-            </button>
-          )}
           {installPrompt && (
             <button
               type="button"
