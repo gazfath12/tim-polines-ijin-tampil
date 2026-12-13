@@ -26,14 +26,14 @@ const MOCK_CARDS: DisasterCardSummary[] = [
       longitude: 110.4457,
     },
     ttsScript:
-      "Gunung Merapi di Sleman berstatus Waspada Level 2. Tetap tenang dan pantau arahan resmi PVMBG.",
-    updatedAtWib: "14:30 WIB",
+      "Halo! Di daerahmu, Gunung Merapi berstatus Waspada Level 2, naik dari Normal. Tetap tenang dan ikuti arahan petugas.",
+    updatedAtWib: "Min, 13 Des · 14:30 WIB",
   },
   {
     id: "gempa-gk",
     category: "EARTHQUAKE",
-    title: "Gempa M 5.2, Gunungkidul, kedalaman 10 km",
-    region: "DI Yogyakarta - Gunungkidul",
+    title: "Gempa M 5.2, Gunungkidul",
+    region: "DI Yogyakarta - Kedalaman 10 km",
     stageCode: "STAGE_1",
     statusLabel: "≈ Tidak Berpotensi Tsunami",
     hazardRadiusKm: 50.0,
@@ -43,14 +43,14 @@ const MOCK_CARDS: DisasterCardSummary[] = [
     },
     ttsScript:
       "Gempa magnitudo 5 koma 2 terjadi di Gunungkidul, kedalaman 10 kilometer, tidak berpotensi tsunami.",
-    updatedAtWib: "14:15 WIB",
+    updatedAtWib: "Min, 13 Des · 14:15 WIB",
   },
 ];
 
 const PHANDU_CYCLE: Array<{ expression: PhanduExpression; text: string }> = [
   {
     expression: "informing",
-    text: "Halo! Gunung Merapi saat ini berstatus Waspada. Tetap tenang dan pantau informasi resmi ya.",
+    text: "Halo! Di daerahmu, Gunung Merapi berstatus Waspada (Level II) ↑ naik dari Normal. Ikuti arahan petugas.",
   },
   {
     expression: "idle",
@@ -147,31 +147,40 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <section className="lg:col-span-5 flex flex-col items-center gap-4">
-          <div
-            aria-live="polite"
-            className="relative max-w-sm rounded-[20px] border border-light-outline-variant bg-light-surface p-5 shadow-sm"
-          >
-            <p className="text-sm lg:text-base text-light-on-surface">
-              {bubbleText}
+      <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-5 flex flex-col gap-3">
+          <div>
+            <h1 className="text-xl lg:text-2xl font-extrabold text-light-on-surface">
+              Hai, Warga Siaga
+            </h1>
+            <p className="text-xs lg:text-sm text-light-on-surface-variant">
+              Pantau status bencana di sekitarmu
             </p>
-            <div
-              className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 h-5 w-5 rotate-45 border-b border-r border-light-outline-variant bg-light-surface"
-              aria-hidden="true"
-            />
           </div>
 
-          <button
-            type="button"
-            onClick={handlePhanduTap}
-            className="flex flex-col items-center gap-2 rounded-[20px] p-2 active:scale-95 transition-transform"
-          >
-            <PhanduMascot expression={expression} size={156} />
-            <span className="text-xs font-semibold text-light-on-surface-variant">
-              Ketuk Phandu untuk bicara
-            </span>
-          </button>
+          <div className="rounded-[20px] border border-stage-6/30 bg-[#FFF3EC] p-5 flex flex-col items-center gap-4 shadow-sm">
+            <div
+              aria-live="polite"
+              className="relative w-full rounded-[16px] border border-stage-6/25 bg-light-surface p-4 shadow-sm"
+            >
+              <p className="text-sm text-light-on-surface">{bubbleText}</p>
+              <div
+                className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-4 w-4 rotate-45 border-b border-r border-stage-6/25 bg-light-surface"
+                aria-hidden="true"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handlePhanduTap}
+              className="flex flex-col items-center gap-1.5 rounded-[20px] p-1 active:scale-95 transition-transform"
+            >
+              <PhanduMascot expression={expression} size={156} />
+              <span className="text-xs font-semibold text-light-on-surface-variant">
+                Ketuk Phandu untuk bicara
+              </span>
+            </button>
+          </div>
         </section>
 
         <section className="lg:col-span-7 flex flex-col gap-5">
@@ -213,6 +222,20 @@ export default function HomePage() {
             })}
           </div>
 
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-light-on-surface">
+                Status terkini
+              </h2>
+              <p className="text-xs text-light-on-surface-variant">
+                Terbaru di kiri · klik kartu untuk TTS &amp; Peta
+              </p>
+            </div>
+            <span className="rounded-full border border-light-outline-variant bg-light-surface-container-low px-3 py-1 text-[11px] font-bold text-light-on-surface-variant">
+              DATA DEMO
+            </span>
+          </div>
+
           <div className="flex flex-col gap-3">
             {MOCK_CARDS.map((card) => {
               const stage = STAGES[card.stageCode];
@@ -225,19 +248,20 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => handleCardTap(card)}
-                    className="text-left flex flex-col gap-2 flex-1"
+                    className="text-left flex flex-col gap-1.5 flex-1"
                   >
-                    <div>
-                      <h2 className="text-base lg:text-lg font-bold text-light-on-surface">
-                        {card.title}
-                      </h2>
-                      <p className="text-sm text-light-on-surface-variant">
-                        {card.region} · ({card.coordinates.latitude.toFixed(4)},{" "}
-                        {card.coordinates.longitude.toFixed(4)})
-                      </p>
-                    </div>
+                    <span className="text-[11px] font-semibold text-light-on-surface-variant">
+                      {card.updatedAtWib}
+                    </span>
+                    <h3 className="text-base lg:text-lg font-bold text-light-on-surface">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-light-on-surface-variant">
+                      {card.region} · ({card.coordinates.latitude.toFixed(4)},{" "}
+                      {card.coordinates.longitude.toFixed(4)})
+                    </p>
                     <span
-                      className={`inline-flex items-center self-start rounded-full px-3 py-1 text-xs font-semibold ${stage.containerBgClass} ${stage.containerTextClass}`}
+                      className={`mt-1 inline-flex items-center self-start rounded-full px-3 py-1 text-xs font-semibold ${stage.containerBgClass} ${stage.containerTextClass}`}
                     >
                       {card.statusLabel}
                     </span>
