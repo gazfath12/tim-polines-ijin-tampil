@@ -21,8 +21,8 @@ Geospatial (WMS + point-in-polygon), dan CAP XML.
 | Geospatial API | `/api/public/geohazard/**` | Tidak |
 | Common Alerting Protocol (CAP) | `/api/public/cap/**` | Tidak |
 
-Walau Geospatial & CAP tidak butuh token, PHANDU memanggilnya **hanya dari `apps/api` (Laravel 12)**.
-`apps/web` (Next.js) tidak pernah menghubungi `vsi.esdm.go.id`.
+Walau Geospatial & CAP tidak butuh token, PHANDU memanggilnya **hanya dari `apps/worker` (Cloudflare Worker)**.
+`apps/api` membaca Supabase, dan `apps/web` (Next.js) tidak pernah menghubungi `vsi.esdm.go.id`.
 
 ---
 
@@ -43,9 +43,9 @@ Respons 200:
 - Kirim `Authorization: Bearer {token}` di setiap request `/api/v2/**`.
 - Token berlaku selama masa aktif `app_id` (berakhir akhir hari `expired_at` / 07:00 WIB hari berikutnya).
 - **Login maks 1 sukses/jam per `app_id`; 10 gagal/jam mengunci login sampai `Retry-After`.**
-  Simpan Bearer token di **Redis** (`magma:bearer_token`) dan pakai ulang selama belum kedaluwarsa.
+  Simpan Bearer token di **Cloudflare KV** (`MAGMA_CACHE`, kunci `magma:bearer_token`) dan pakai ulang selama belum kedaluwarsa.
 - `secret_key` dikirim di query string: dilarang mencatat URL login di log dan dilarang memanggil login dari browser/Next.js.
-- Gunakan `scripts/magma-login.sh` untuk memperoleh token manual, atau kunci Redis 1 jam bila login dijalankan dari backend command.
+- Gunakan `scripts/magma-login.sh` untuk memperoleh token manual (menulis ke `apps/worker/.dev.vars`), atau kunci KV `magma:login_guard` 1 jam bila login dijalankan dari worker.
 
 ---
 
@@ -61,10 +61,10 @@ Respons 200:
 | Kode | Arti | Tindakan Backend (`apps/api`) |
 |---|---|---|
 | 400 | Koordinat hilang/di luar rentang (`my-location`) | Validasi input sebelum kirim; jangan retry |
-| 401 | Kredensial salah atau token dicabut | Catat `auth_error` di Redis/log sync, tandai data `stale`, **tanpa retry loop** |
+| 401 | Kredensial salah atau token dicabut | Catat `AUTH_ERROR` di `api_sync_logs`/KV, tandai data `stale`, **tanpa retry loop** |
 | 403 | `app_id` nonaktif/kedaluwarsa | Idem; eskalasi ke tim |
 | 404 | Data tidak ada / tidak dipublikasikan | Tampilkan "data tidak tersedia", jangan klaim aman |
-| 429 | Rate limited | Hormati header `Retry-After`; simpan `magma:retry_after_until` di Redis, tunda polling |
+| 429 | Rate limited | Hormati header `Retry-After`; simpan `magma:retry_after_until` di Cloudflare KV, tunda polling |
 
 ---
 
@@ -77,12 +77,19 @@ Semua `GET` kecuali login (`POST`).
 |---|---|---|---|---|
 | `/api/v2/volcano/list` | — | Semua gunung api (kode, nama, koordinat, status) | `F2`, `F3`, `F4`, `F5` | `volcanoes-active.json` |
 | `/api/v2/volcano/list/status` | — | Nama gunung per level | `F2`, `F3` | `volcano-levels.json` |
-| `/api/v2/volcano/list/status-date` | — | Level + tanggal berlaku | `F2`, `F3`, `F8` | `volcano-levels-valid.json` |
+| `/api/v2/volcano/list/status-date` | — | Level + tanggal berlaku (grouped per level, tanpa kode/koordinat) | `F2`, `F3`, `F8` | `volcano-levels-valid.json` |
 | `/api/v2/home/esdm` | — | Highlights: level, gerakan tanah & gempa terbaru | `F2`, `F3` | `highlights.json` |
 | `/api/v2/press-release` | `search`, `page`, `limit` (maks 100), `volcode`, `start_date`, `end_date` | Daftar laporan khusus | `F4` | `reports.json` |
 | `/api/v2/press-release/{route}` | — | Detail laporan khusus & rekomendasi | `F4`, `F6` | `report-detail.json` |
 
 **Level aktivitas:** `1` Normal, `2` Waspada, `3` Siaga, `4` Awas.
+
+**Bentuk live `volcano/list/status-date` & `volcano/list/status` (terverifikasi 13 Des 2026):**
+`{ url, latest: [{ level, status, jumlah, daftar_gunungapi: [{ name, date }] }] }`.
+Payload live **tidak** membawa `ga_code`, `ga_nama_gapi`, atau koordinat. Worker me-mapping
+`daftar_gunungapi[].name` ke tabel `public.volcanoes` (normalisasi trim/lowercase) untuk memperoleh
+kode, koordinat, dan wilayah. Jalankan `scripts/inject-volcanoes.sh` sebelum sync live agar tabel
+`volcanoes` terisi; jika kosong, worker berhenti dengan error yang jelas.
 
 ### 4.2 Gunung Api — VAR / VEN / VONA / Visual / Seismik
 | Endpoint | Parameter | Mengembalikan | Fitur PHANDU | Fixture |
@@ -135,7 +142,7 @@ Semua `GET` kecuali login (`POST`).
 
 ---
 
-## 5. Strategi Centralized Polling & Anggaran Kuota (Laravel Scheduler)
+## 5. Strategi Centralized Polling & Anggaran Kuota (Cloudflare Worker Cron)
 
 Batas harian **5.000 request/hari** (±3,4 req/menit rata-rata). Contoh alokasi aman untuk centralized polling backend:
 
@@ -152,7 +159,7 @@ Batas harian **5.000 request/hari** (±3,4 req/menit rata-rata). Contoh alokasi 
 
 - **Aturan Ketat:** Interval polling tidak boleh `< 15–30 detik` (dilarang keras `< 3 detik`).
 - Gunakan `public/cap/feed` (tanpa token) sebagai pemicu cepat deteksi VEN/VONA baru.
-- Saat hitungan Redis `magma:quota:YYYY-MM-DD > 4000`, hentikan polling prioritas 2 & 3 dan pertahankan prioritas 1.
+- Saat hitungan KV `magma:quota:YYYY-MM-DD > 4000`, hentikan polling prioritas 2 & 3 dan pertahankan prioritas 1.
 
 ---
 
@@ -163,7 +170,7 @@ Batas harian **5.000 request/hari** (±3,4 req/menit rata-rata). Contoh alokasi 
 
 ---
 
-## 7. Data Caveats (Wajib Ditangani Normalizer Laravel)
+## 7. Data Caveats (Wajib Ditangani Normalizer `apps/worker`)
 
 | Isu | Bukti | Tindakan Wajib |
 |---|---|---|
@@ -175,3 +182,6 @@ Batas harian **5.000 request/hari** (±3,4 req/menit rata-rata). Contoh alokasi 
 | Gempa = analisis terbit, bukan sensor real-time | — | Tampilkan sebagai analisis resmi PVMBG; bukan peringatan dini real-time |
 | Data seismik VAR berupa teks bebas | — | Jangan mengarang angka; kutip teks resmi / ekstrak radius resmi bila tertulis eksplisit |
 | Detail press-release/landslide menaikkan view count | — | Jangan polling endpoint detail secara berulang |
+| `helicorder/{scnl}/detail` & `visual/{id}/detail` bukan gambar | Respons JSON metadata (`preview.url`/`urls`) | Jangan set `Accept: image/*`; ambil URL dari field JSON |
+| CAP feed/content negotiation | `Accept` generik menghasilkan HTTP 500; `Accept: application/atom+xml` menghasilkan 200 | Kirim `Accept: application/atom+xml` (feed) atau `application/xml` (VONA/VEN) |
+| WMS GetCapabilities bisa diblokir WAF | HTTP 403 `Request Rejected` (support ID WAF) | Jangan retry/bypass; gunakan `map-layer/layers` + tile Leaflet; laporkan ke panitia bila perlu |

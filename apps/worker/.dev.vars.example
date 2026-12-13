@@ -1,0 +1,11 @@
+# apps/worker — Cloudflare Worker local secrets (`wrangler dev` reads .dev.vars)
+# Copy to apps/worker/.dev.vars (gitignored). NEVER commit real credentials.
+MAGMA_MODE=mock
+MAGMA_API_BASE_URL=https://vsi.esdm.go.id/data
+MAGMA_APP_ID=
+MAGMA_SECRET_KEY=
+MAGMA_TOKEN=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+AI_SIMPLIFIER_ENABLED=false
+STALE_AFTER_MINUTES=30

@@ -1,0 +1,25 @@
+{
+  "name": "phandu",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "api:dev": "pnpm -C apps/api dev",
+    "api:build": "pnpm -C apps/api build",
+    "api:start": "pnpm -C apps/api start",
+    "api:test": "pnpm -C apps/api test",
+    "api:typecheck": "pnpm -C apps/api typecheck",
+    "api:lint": "pnpm -C apps/api lint",
+    "worker:dev": "pnpm -C apps/worker dev",
+    "worker:test": "pnpm -C apps/worker test",
+    "worker:typecheck": "pnpm -C apps/worker typecheck",
+    "typecheck": "pnpm -C apps/api typecheck && pnpm -C apps/worker typecheck",
+    "test": "pnpm -C apps/api test && pnpm -C apps/worker test"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
+  }
+}

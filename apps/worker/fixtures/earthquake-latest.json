@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "data": {
+    "id": 1201,
+    "judul": "Gempa Bumi M 5.2, Pesisir Gunungkidul",
+    "local_datetime": "2026-12-13 14:15:00",
+    "date": "2026-12-13",
+    "magnitude": 5.2,
+    "kedalaman": 10,
+    "latitude": -8.01,
+    "longitude": 110.33,
+    "lokasi": "Pesisir Gunungkidul",
+    "kota_terdekat": "Wonosari",
+    "intensitas": "III MMI",
+    "berpotensi_tsunami": false,
+    "deskripsi": "Gempabumi tektonik dirasakan di wilayah DIY bagian selatan.",
+    "rekomendasi": "Tetap tenang dan ikuti arahan resmi BMKG/BPBD."
+  }
+}

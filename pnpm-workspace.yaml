@@ -1,0 +1,8 @@
+packages:
+  - "apps/api"
+  - "apps/worker"
+minimumReleaseAgeExclude:
+  - tsx@4.23.16
+allowBuilds:
+  esbuild: true
+  workerd: true

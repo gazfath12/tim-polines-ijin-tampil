@@ -22,7 +22,7 @@
 | `docs/UI_UX.md` | Matriks 8 Stage, token warna, state Phandu, TTS, aksesibilitas | Sebelum menyentuh UI |
 | `docs/MAGMA_API.md` | Endpoint resmi MAGMA, jadwal polling, kuota, caveat | Sebelum memanggil data |
 | `references/MAGMA_API_Summary.md` | Katalog API lengkap (44 request) + caveat field | Saat butuh detail field/parameter |
-| `docs/BACKEND_PATTERNS.md` | Pola Laravel 12 + PostgreSQL/PostGIS + Redis + Dead-Man's Switch | Sebelum menulis kode backend |
+| `docs/BACKEND_PATTERNS.md` | Pola Express.js + Cloudflare Worker + Supabase PostGIS + Dead-Man's Switch | Sebelum menulis kode backend |
 | `docs/AGENT_WORKFLOW.md` | Alur kerja, template prompt, definition of done | Di awal sesi |
 | `docs/DECISIONS.md` | ADR keputusan teknis (termasuk transisi dari v1 ke PRD v2.0) | Saat ragu soal pilihan |
 | `docs/GLOSSARY.md` | Istilah MAGMA, kebencanaan, & status evakuasi | Saat menulis teks pengguna |
@@ -40,7 +40,7 @@
 
 **PHANDU** (*Teman Siaga, Panduan Saat Bencana*) adalah Progressive Web App (PWA) kesiapsiagaan dan pendamping evakuasi bencana geologi (gunung api dan gempa bumi/tsunami) berbasis data resmi **MAGMA Indonesia Open API v2** (PVMBG).
 - Cakupan: Monitoring Nasional (Indonesia) & Geofencing Evakuasi Presisi Pilot DI Yogyakarta (Gunung Merapi & Gempa/Tsunami).
-- Kredensial MAGMA belum dibagikan / terbatas → seluruh fitur P0 wajib mendukung mode `MAGMA_MODE=mock` menggunakan fixture di `apps/api/fixtures/`.
+- Kredensial MAGMA belum dibagikan / terbatas → seluruh fitur P0 wajib mendukung mode `MAGMA_MODE=mock` menggunakan fixture di `apps/worker/fixtures/`.
 - Utamakan 5 tampilan inti yang berjalan utuh, akurat, dan aman sebelum fitur P1.
 
 ---
@@ -67,14 +67,15 @@ Cloudflare Worker (apps/worker: Cron 1m + KV) ─────────┘
 
 ## 3. Kredensial, Privasi & Keamanan [KRITIS]
 
-1. **Hanya `apps/api` (Laravel) yang boleh menghubungi domain MAGMA (`vsi.esdm.go.id`)**, termasuk Geospatial API dan CAP yang tidak butuh token. `apps/web` hanya memanggil `/api/v1/*` milik PHANDU.
+1. **Hanya `apps/worker` (Cloudflare Worker) yang boleh menghubungi domain MAGMA (`vsi.esdm.go.id`)**, termasuk Geospatial API dan CAP yang tidak butuh token. `apps/api` membaca PostgreSQL/Supabase, dan `apps/web` hanya memanggil `/api/v1/*` milik PHANDU.
+   - **Pengecualian (ADR-012):** skrip operasional sekali-jalan di `scripts/` (mis. `magma-login.sh`, `inject-volcanoes.sh`) boleh memanggil MAGMA secara manual untuk backfill/login. Skrip ini bukan runtime dan tidak dipanggil dari kode aplikasi.
 2. **Jangan menulis `MAGMA_APP_ID`, `MAGMA_SECRET_KEY`, `MAGMA_TOKEN`, `APP_KEY`, `NIK_ENCRYPTION_KEY`, atau password** di kode, test, fixture, komentar, log, commit, atau chat.
    - `secret_key` dikirim di query string saat login MAGMA: jangan pernah log URL login dan jangan pernah memanggil login dari browser.
    - Perbarui `.env.example` (hanya placeholder) setiap menambah variabel.
-3. **Jangan membuat kode auto-login berulang.** Login MAGMA dibatasi **1 sukses/jam** dan **10 gagal/jam** per `app_id`. Simpan dan pakai ulang Bearer token di Redis/env; gunakan `scripts/magma-login.sh` untuk perolehan manual atau guard lock Redis minimal 1 jam jika diotomasi aman.
+3. **Jangan membuat kode auto-login berulang.** Login MAGMA dibatasi **1 sukses/jam** dan **10 gagal/jam** per `app_id`. Simpan dan pakai ulang Bearer token di Cloudflare KV (`MAGMA_CACHE`) atau env; gunakan `scripts/magma-login.sh` untuk perolehan manual (menulis ke `apps/worker/.dev.vars`) atau guard lock KV minimal 1 jam jika diotomasi aman.
 4. **Penanganan status error MAGMA:**
    - `401`/`403`: set status `auth_error`, tandai data `stale`, **jangan retry dalam loop, jangan auto-login**.
-   - `429`: hormati header `Retry-After`; tunda polling di Redis sampai waktunya habis.
+   - `429`: hormati header `Retry-After`; tunda polling di Cloudflare KV sampai waktunya habis.
 5. **Hanya akses endpoint yang tercantum di `docs/MAGMA_API.md`.** Dilarang menebak path, scanning, fuzzing, atau melewati autentikasi/rate limit.
 6. **Menemukan kerentanan sistem MAGMA/PVMBG:** berhenti, catat, lapor tertutup ke panitia ≤ 1×24 jam. Jangan dieksploitasi atau dibahas publik.
 7. **Perlindungan Data Pribadi Warga (UU PDP & OWASP):**
@@ -84,7 +85,7 @@ Cloudflare Worker (apps/worker: Cron 1m + KV) ─────────┘
    - **BOLA/IDOR Prevention:** Endpoint sesi evakuasi (`POST /api/v1/evacuation/{sessionId}/confirm-safe`) wajib memverifikasi bahwa `session->user_id === auth()->id()`.
    - Endpoint relawan (`GET /api/v1/volunteer/rescue-feed`) wajib terlindungi otorisasi role/token demo dan hanya mendekripsi data secara terbatas untuk otoritas.
    - Logging dilarang mencatat token, password, NIK mentah, atau payload login.
-8. **Semua input divalidasi ketat** (Laravel FormRequest/Validator di `apps/api`; `zod`/schema di `apps/web`). SQL selalu memakai parameterized query / Eloquent binding; hindari XSS (`dangerouslySetInnerHTML`) tanpa sanitasi.
+8. **Semua input divalidasi ketat** (`zod` di `apps/api` dan `apps/web`). SQL selalu memakai parameterized query / Supabase RPC binding; hindari XSS (`dangerouslySetInnerHTML`) tanpa sanitasi.
 9. **Deployment HTTPS**, CORS hanya mengizinkan `FRONTEND_URL`, header keamanan (`CSP`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
 
 ---
@@ -93,8 +94,8 @@ Cloudflare Worker (apps/worker: Cron 1m + KV) ─────────┘
 
 Batas MAGMA per `app_id`: **60 request/menit, 5.000 request/hari** (reset 00:00 UTC = 07:00 WIB).
 
-1. **Centralized Polling:** Hanya Laravel Scheduler di `apps/api` yang menarik data MAGMA dengan interval **≥ 15–30 detik** (dilarang keras polling < 3 detik). Request pengguna membaca PostgreSQL + Redis, tidak pernah langsung meneruskan ke MAGMA (kecuali lookup zona ter-cache per sel).
-2. Hitung pemakaian kuota harian di Redis (`> 4.000` req/hari → jalankan endpoint prioritas 1 saja).
+1. **Centralized Polling:** Hanya Cron `apps/worker` yang menarik data MAGMA dengan interval **≥ 15–30 detik** (dilarang keras polling < 3 detik). Request pengguna membaca PostgreSQL/Supabase, tidak pernah langsung meneruskan ke MAGMA (kecuali lookup zona ter-cache per sel).
+2. Hitung pemakaian kuota harian di Cloudflare KV (`> 4.000` req/hari → jalankan endpoint prioritas 1 saja).
 3. Bandingkan status gunung api sebelumnya vs terbaru saat sinkronisasi untuk memetakan perubahan status ke **8 Stage (`STAGE_1`..`STAGE_8`)**.
 4. Data dianggap **stale** jika melebihi `STALE_AFTER_MINUTES` (default 30 menit) atau saat upstream gagal: tampilkan label `Offline Data Lama` / belum diperbarui, dan jangan menampilkan data lama sebagai realtime.
 5. Perhatikan zona waktu MAGMA: filter tanggal gunung umumnya **UTC (`YYYY-MM-DD`)**, filter gempa **WIB**, dan utamakan `iso_datetime`/`issued_utc` sebelum konversi tampilan ke **WIB (+7)**.
@@ -122,11 +123,11 @@ Batas MAGMA per `app_id`: **60 request/menit, 5.000 request/hari** (reset 00:00 
 Panitia menegaskan: **seluruh komponen hasil akhir termasuk runtime wajib open source dengan lisensi jelas.**
 
 1. **DILARANG:** Firebase/FCM, Google Maps, Mapbox berbayar, n8n, atau layanan SaaS proprietary yang mengunci runtime inti.
-2. **Stack Open Source:** Next.js (MIT), Tailwind CSS (MIT), Leaflet (BSD-2-Clause), Laravel 12 (MIT), PostgreSQL (PostgreSQL License) + PostGIS (GPL-2.0), Redis/Valkey (BSD-3-Clause), Rive/Lottie (MIT), Web Push VAPID, Web Speech API.
+2. **Stack Open Source:** Next.js (MIT), Tailwind CSS (MIT), Leaflet (BSD-2-Clause), Express.js (MIT), Cloudflare Workers (MIT tooling) + KV, PostgreSQL (PostgreSQL License) + PostGIS (GPL-2.0), Supabase (Apache-2.0), Rive/Lottie (MIT), Web Push VAPID, Web Speech API.
 3. **Peran AI & Fallback Deterministik (`PRD.md` §4.2):**
    - Jika memakai simplifier teks untuk *bubble chat*/TTS, **wajib memiliki Template Kalimat Deterministik berbasis parameter resmi** sebagai jalur utama/fallback agar tidak pernah menunda peringatan maupun mengubah angka/status resmi.
    - Di runtime produksi hackathon, jangan bergantung pada API LLM proprietary berbayar (`AI_SIMPLIFIER_ENABLED=false` secara default dengan template deterministik, atau hubungkan hanya ke model open-source).
-4. Setiap menambah dependensi (`package.json` / `composer.json`), catat nama, versi, sumber, dan lisensi di `docs/DEPENDENCIES.md`. Catat aset di `docs/ASSETS.md`.
+4. Setiap menambah dependensi (`package.json`), catat nama, versi, sumber, dan lisensi di `docs/DEPENDENCIES.md`. Catat aset di `docs/ASSETS.md`.
 
 ---
 
@@ -159,7 +160,7 @@ Sebut **ID fitur** di rencana, branch, commit, dan PR.
 ## 9. Konvensi Kode & Verifikasi
 
 - **Frontend (`apps/web`):** TypeScript `strict` (tanpa `any` tanpa alasan), ESLint + Prettier, Vitest. Komponen `PascalCase.tsx`, utilitas `kebab-case.ts`.
-- **Backend (`apps/api`):** PHP 8.3+ / Laravel 12 standar PSR-12 (Laravel Pint), FormRequest validation, Service layer untuk logika domain (`GeofenceService`, `EvacuationTimerService`, `MagmaPollerService`, `NikEncryptionService`), Pest/PHPUnit untuk unit & feature test.
+- **Backend (`apps/api`):** Node.js 22 + TypeScript `strict`, Express.js, `zod` validation, Service layer untuk logika domain (`GeofenceService`, `EvacuationTimerService`, `NikEncryptionService`), Vitest untuk unit & feature test. **`apps/worker`**: Cloudflare Worker + TypeScript, Vitest, `wrangler`. MAGMA poller (`MagmaPoller`) tinggal di `apps/worker`.
 - **Test wajib:**
   - Mapping level & transisi 8 Stage (`STAGE_1`..`STAGE_8`), normalisasi fixture MAGMA.
   - Kalkulasi geofencing radius (`ST_DWithin` / Haversine lintas batas kabupaten).
@@ -183,13 +184,13 @@ Sebut **ID fitur** di rencana, branch, commit, dan PR.
 ## 11. Checklist Sebelum Merge
 
 - [ ] Tidak ada secret/NIK mentah/password di diff (`gitleaks` lulus)
-- [ ] Tidak ada panggilan ke `vsi.esdm.go.id` di luar `apps/api`
-- [ ] Token MAGMA disimpan di Redis/env backend; login maks 1x/jam; 401/403/429 ditangani sesuai §3–4
+- [ ] Tidak ada panggilan ke `vsi.esdm.go.id` di luar `apps/worker`
+- [ ] Token MAGMA disimpan di Cloudflare KV/env worker; login maks 1x/jam; 401/403/429 ditangani sesuai §3–4
 - [ ] Polling terpusat ≥ 15–30 detik; kuota harian dipantau (< 5.000/hari)
 - [ ] NIK terenkripsi AES-256 + `nik_hash`; password di-hash bcrypt; BOLA/IDOR terlindungi
 - [ ] Homescreen *zero-clutter*; 8 Stage disertai simbol arah (`↑`/`↓`/`•`) & atribusi MAGMA/PVMBG
 - [ ] `speechSynthesis.cancel()` dipanggil saat klik item bencana; fallback *bubble chat* tampil jika audio diblokir
-- [ ] Timer evakuasi & Grace Period 5 menit berjalan di server (*dead-man's switch* via Redis Queue)
+- [ ] Timer evakuasi & Grace Period 5 menit berjalan di server (*dead-man's switch* via Supabase RPC `process_expired_evacuations()` dari cron worker)
 - [ ] Label `UNCONFIRMED_NEED_RESCUE` digunakan (bukan "Meninggal/Tidak Selamat"); mode demo berlabel `[SIMULASI DEMO]`
 - [ ] Dependensi open source dicatat di `docs/DEPENDENCIES.md`; lint, typecheck, & test lulus
 

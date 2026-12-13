@@ -1,13 +1,13 @@
 # SECURITY_AUDIT.md — Template Audit Keamanan (PRD v2.0)
 
-Jalankan sebelum submission. Simpan hasil `pnpm audit`, `composer audit`, dan `gitleaks` di sini.
+Jalankan sebelum submission. Simpan hasil `pnpm audit` dan `gitleaks` di sini.
 
 ## 1. Ringkasan
 
 | Item | Hasil | Tanggal | Pelaksana |
 |---|---|---|---|
 | `pnpm audit` (`apps/web`) | TODO | TODO | TODO |
-| `composer audit` (`apps/api`) | TODO | TODO | TODO |
+| `pnpm audit` (`apps/api`, `apps/worker`) | TODO | TODO | TODO |
 | `gitleaks detect` | TODO | TODO | TODO |
 | Review header keamanan & CORS | TODO | TODO | TODO |
 | Review enkripsi PII & BOLA/IDOR | TODO | TODO | TODO |
@@ -17,7 +17,7 @@ Jalankan sebelum submission. Simpan hasil `pnpm audit`, `composer audit`, dan `g
 - [ ] Tidak ada `MAGMA_APP_ID`, `MAGMA_SECRET_KEY`, `MAGMA_TOKEN`, `APP_KEY`, atau `NIK_ENCRYPTION_KEY` di kode, fixture, commit, atau log.
 - [ ] `.env.example` hanya berisi placeholder; `.env`/`.env.*` ter-ignore di `.gitignore`.
 - [ ] URL login MAGMA (yang membawa `secret_key` di query string) tidak pernah tercatat di log maupun dipanggil dari browser.
-- [ ] Bearer token MAGMA disimpan di Redis/env backend dan dipakai ulang (maks 1 login sukses/jam).
+- [ ] Bearer token MAGMA disimpan di Cloudflare KV `MAGMA_CACHE`/env worker dan dipakai ulang (maks 1 login sukses/jam).
 
 ## 3. Perlindungan Data Warga (UU PDP & OWASP)
 
@@ -30,16 +30,16 @@ Jalankan sebelum submission. Simpan hasil `pnpm audit`, `composer audit`, dan `g
 
 ## 4. Batas Jaringan & Injeksi
 
-- [ ] Hanya `apps/api` (Laravel) yang memanggil `vsi.esdm.go.id` (termasuk Geospatial & CAP).
+- [ ] Hanya `apps/worker` (Cloudflare Worker) yang memanggil `vsi.esdm.go.id` (termasuk Geospatial & CAP).
 - [ ] CORS hanya mengizinkan `FRONTEND_URL`; header `CSP`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` aktif.
 - [ ] Seluruh query PostgreSQL & PostGIS (`ST_DWithin`) memakai parameterized binding — tanpa interpolasi string SQL.
-- [ ] Input divalidasi ketat (Laravel FormRequest & `zod`); tidak ada `dangerouslySetInnerHTML` tanpa sanitasi pada konten HTML MAGMA.
+- [ ] Input divalidasi ketat (`zod` di `apps/api` & `apps/web`); tidak ada `dangerouslySetInnerHTML` tanpa sanitasi pada konten HTML MAGMA.
 
 ## 5. Ketahanan MAGMA & Dead-Man's Switch
 
 - [ ] Centralized polling ≥ 15–30 detik (tidak `< 3 detik`), menghormati kuota 60/menit dan 5.000/hari.
 - [ ] `401`/`403` → `auth_error` + status `stale`, tanpa retry/login loop; `429` → hormati `Retry-After`.
-- [ ] Delayed job `DispatchUnconfirmedEvacuationJob` di Redis memicu `UNCONFIRMED_NEED_RESCUE` tepat setelah `grace_expires_at` meski tab browser ditutup.
+- [ ] Cron `apps/worker` memanggil RPC Supabase `process_expired_evacuations()` sehingga sesi `PENDING` menjadi `UNCONFIRMED_NEED_RESCUE` tepat setelah `grace_expires_at`, meski tab browser ditutup.
 - [ ] Mode simulasi (`[SIMULASI DEMO]`) terisolasi dan tidak menimpa data resmi MAGMA.
 
 ## 6. Temuan & Tindakan

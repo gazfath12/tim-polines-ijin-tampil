@@ -1,0 +1,21 @@
+name = "phandu-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+crons = ["* * * * *"]
+
+# Cloudflare KV: MAGMA bearer token + login guard + quota counters.
+[[kv_namespaces]]
+binding = "MAGMA_CACHE"
+id = "9bcb32ea3fac46888840e250bd3f0256"
+
+[vars]
+MAGMA_MODE = "live"
+MAGMA_API_BASE_URL = "https://vsi.esdm.go.id/data"
+AI_SIMPLIFIER_ENABLED = "false"
+STALE_AFTER_MINUTES = "30"
+
+# Secrets (set with `wrangler secret put`, never in this file):
+#   MAGMA_APP_ID, MAGMA_SECRET_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY

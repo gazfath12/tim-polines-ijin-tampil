@@ -203,20 +203,20 @@ Segera setelah pengguna mengklik tombol **"Saya Aman"**, pengguna diarahkan ke *
 ```mermaid
 flowchart TD
     USER["Pengguna (Mobile/Web Browser)"] --> PWA["PHANDU PWA (Next.js + Service Worker + Web Speech TTS)"]
-    PWA <-->|"HTTPS REST / WebSocket"| API["PHANDU Backend API (Laravel 12)"]
-    API <--> DB[("PostgreSQL + PostGIS")]
-    API <--> REDIS[("Redis Cache & Timer Queue")]
-    API <-->|"Centralized Polling & Auth"| MAGMA["MAGMA Indonesia Open API v2 (PVMBG)"]
+    PWA <-->|"HTTPS REST / WebSocket"| API["Express.js Core API (apps/api)"]
+    API <--> DB[("Supabase: PostgreSQL + PostGIS + RPC")]
+    WORKER["Cloudflare Worker (apps/worker, Cron 1m + KV)"] <-->|"Centralized Polling & Auth (KV token)"| MAGMA["MAGMA Indonesia Open API v2 (PVMBG)"]
+    WORKER <--> DB
+    WORKER -->|"process_expired_evacuations()"| DISPATCH["Volunteer Rescue Queue / Endpoint"]
     API <-->|"Text Simplification (Fallback Template)"| AI["LLM Service (Optional Simplifier)"]
-    REDIS -->|"Expired Evacuation Job"| DISPATCH["Volunteer Rescue Queue / Endpoint"]
 ```
 
 ### 4.2 Aturan Integrasi MAGMA Indonesia Open API v2
 Seluruh kredensial (`MAGMA_APP_ID`, `MAGMA_SECRET_KEY`, dan `Bearer Token`) hanya disimpan di environment backend dan dilarang terekspos ke frontend:
 * **Kepatuhan Rate Limit Wajib:**
-  * **Login Token:** Maksimal **1 kali per jam** per aplikasi (simpan Bearer Token di Redis dan gunakan ulang selama belum kedaluwarsa).
+  * **Login Token:** Maksimal **1 kali per jam** per aplikasi (simpan Bearer Token di Cloudflare KV `MAGMA_CACHE` dan gunakan ulang selama belum kedaluwarsa).
   * **Frekuensi Request:** Maksimal **60 request/menit** dan **5.000 request/hari**.
-  * **Centralized Polling:** Backend melakukan sinkronisasi terjadwal dengan interval **≥ 15–30 detik** (dilarang keras polling < 3 detik), membandingkan perubahan status gunung api sebelumnya vs terbaru untuk menentukan **Stage 3 s.d. Stage 8** (naik/turun/stabil), lalu menyimpannya ke PostgreSQL & Redis untuk dibagikan ke seluruh pengguna.
+  * **Centralized Polling:** Cloudflare Worker (`apps/worker`) melakukan sinkronisasi terjadwal dengan interval **≥ 15–30 detik** (dilarang keras polling < 3 detik), membandingkan perubahan status gunung api sebelumnya vs terbaru untuk menentukan **Stage 3 s.d. Stage 8** (naik/turun/stabil), lalu menyimpannya ke Supabase (PostgreSQL + PostGIS) & KV untuk dibagikan ke seluruh pengguna.
 * **Peran AI & Fallback:** AI hanya merangkum laporan teknis MAGMA menjadi kalimat lisan pendek (2–3 kalimat) untuk *bubble chat* dan TTS Phandu. Jika layanan AI lambat/gagal (atau dinonaktifkan demi kepatuhan runtime open source), sistem wajib langsung memakai **Template Kalimat Deterministik** berbasis parameter resmi tanpa menunda pengiriman peringatan.
 
 ---
@@ -317,8 +317,9 @@ erDiagram
 | **Frontend & PWA** | Next.js (App Router) + Tailwind CSS + Service Worker | UI mobile-first minimalis, offline cache panduan & state terakhir, Web Push Notification. |
 | **Animasi & Suara** | Rive / Lottie + Web Speech API (`window.speechSynthesis` `id-ID`) | State-machine sprite karakter Phandu + suara Bahasa Indonesia ringan tanpa unduhan audio berat. |
 | **Peta Geospasial** | Leaflet.js + Esri World Imagery & Reference Hybrid Tiles | Visualisasi peta satelit + jalan/desa + lingkaran radius bahaya. |
-| **Backend** | Laravel 12 (PHP 8.3+) + Laravel Scheduler & Queues | Orkestrasi MAGMA API, autentikasi, enkripsi NIK, kalkulasi timer & *server-side dead-man's switch*. |
-| **Database & Cache** | PostgreSQL + PostGIS + Redis | Query jarak radius akurat (`ST_DWithin`), caching token/respons MAGMA, dan job timer 5 menit *grace period*. |
+| **Backend Core** | Express.js (Node.js 22 + TypeScript) | REST `/api/v1/*`, autentikasi JWT, enkripsi NIK AES-256-GCM, kalkulasi timer evakuasi. |
+| **Edge Cron** | Cloudflare Worker + KV | Orkestrasi polling MAGMA terpusat, pemetaan 8 Stage, dan *server-side dead-man's switch* via RPC. |
+| **Database & Cache** | Supabase (PostgreSQL + PostGIS + RPC) + Cloudflare KV | Query jarak radius akurat (`ST_DWithin`), caching token MAGMA di KV, dan proses *grace period* 5 menit. |
 
 ---
 

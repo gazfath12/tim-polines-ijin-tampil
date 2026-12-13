@@ -1,0 +1,10 @@
+process.env.NODE_ENV = "test";
+process.env.PORT = "4000";
+process.env.FRONTEND_URL = "http://localhost:3000";
+process.env.JWT_SECRET = "test-jwt-secret-at-least-32-characters-long";
+process.env.JWT_EXPIRES_IN = "30d";
+process.env.NIK_ENCRYPTION_KEY =
+  "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+process.env.NIK_HASH_PEPPER = "test-pepper";
+process.env.SUPABASE_URL = "https://example.supabase.co";
+process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";

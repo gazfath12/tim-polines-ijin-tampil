@@ -16,7 +16,7 @@ Gunakan saat menulis teks antarmuka pengguna atau berdiskusi antar-agen.
 | **TTS (Text-to-Speech)** | Pembacaan suara Bahasa Indonesia (`id-ID`) via Web Speech API yang sinkron dengan Bubble Chat Phandu. |
 | **Golden Time ($T_{\text{evak}}$)** | Batas waktu hitung mundur evakuasi Fase 1 berdasarkan kecepatan berjalan (0,75 m/s rentan vs 1,00 m/s dewasa) dan jarak keluar zona. |
 | **Grace Period** | Masa tenggang konfirmasi 5 menit (Fase 2) setelah timer evakuasi habis sebelum data diteruskan ke relawan. |
-| **Dead-Man's Switch** | Mekanisme server-side (Redis Queue) yang tetap mengirim lokasi terakhir ke relawan saat timeout meskipun HP mati/offline. |
+| **Dead-Man's Switch** | Mekanisme server-side (cron worker + Supabase RPC `process_expired_evacuations()`) yang tetap mengirim lokasi terakhir ke relawan saat timeout meskipun HP mati/offline. |
 | **`SAFE_EVACUATED`** | Status konfirmasi selamat saat GPS pengguna sudah berada di luar radius zona bahaya. |
 | **`SAFE_AT_SHELTER`** | Status konfirmasi selamat saat pengguna menekan "Saya Aman" namun GPS masih tercatat di dalam radius (mis. di shelter). |
 | **`UNCONFIRMED_NEED_RESCUE`** | Status sesi yang melewati batas `T_evak + 5 menit` tanpa konfirmasi — prioritas pengecekan relawan/SAR. |

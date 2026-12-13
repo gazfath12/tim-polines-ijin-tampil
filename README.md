@@ -35,20 +35,24 @@ pilot DI Yogyakarta (Gunung Merapi & Gempa/Tsunami).
 
 ```bash
 # 1. Verifikasi prasyarat
-node -v && npm -v && git --version
+node -v && pnpm -v && git --version
 
-# 2. Salin konfigurasi contoh (JANGAN commit .env asli)
-cp .env.example apps/web/.env.local
+# 2. Salin konfigurasi contoh (JANGAN commit .env / .dev.vars asli)
 cp .env.example apps/api/.env
+cp apps/worker/.dev.vars.example apps/worker/.dev.vars
+cp .env.example apps/web/.env.local
 
-# 3. Jalankan Frontend PWA (apps/web)
-cd apps/web && npm install && npm run dev
+# 3. Install workspace backend (apps/api + apps/worker)
+pnpm install
 
 # 4. Jalankan Express.js Core API (apps/api)
-cd apps/api && npm install && npm run dev
+pnpm api:dev
 
 # 5. Jalankan Cloudflare Worker lokal (apps/worker)
-cd apps/worker && npm install && npx wrangler dev --test-scheduled
+pnpm worker:dev
+
+# 6. Jalankan Frontend PWA (apps/web) — terpisah, memakai npm
+cd apps/web && npm install && npm run dev
 ```
 
 Default pengembangan memakai `MAGMA_MODE=mock` agar tidak memakan kuota tim.

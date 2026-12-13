@@ -20,7 +20,8 @@ if [ "$code" != "200" ]; then
 fi
 
 TOKEN=$(jq -r '.token' "$tmp")
-ENV_FILE="apps/api/.env"
+# apps/worker owns MAGMA egress; local dev reads secrets from .dev.vars (gitignored).
+ENV_FILE="apps/worker/.dev.vars"
 
 if [ -f "$ENV_FILE" ]; then
   if grep -q '^MAGMA_TOKEN=' "$ENV_FILE"; then
@@ -30,8 +31,9 @@ if [ -f "$ENV_FILE" ]; then
   fi
   echo "MAGMA_TOKEN diperbarui di ${ENV_FILE} (tidak dicetak ke layar)."
 else
-  echo "apps/api/.env belum ada. Jalankan dari root repo setelah membuat apps/api/.env dari .env.example."
+  echo "apps/worker/.dev.vars belum ada. Buat dari apps/worker/.dev.vars.example lalu jalankan ulang dari root repo."
 fi
+echo "Produksi: gunakan 'wrangler secret put MAGMA_APP_ID/SECRET_KEY' (jangan simpan token di git)."
 unset TOKEN
 
 echo "days_remaining: $(jq -r '.days_remaining' "$tmp") · expired_at: $(jq -r '.expired_at' "$tmp")"

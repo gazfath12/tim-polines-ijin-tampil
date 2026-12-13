@@ -1,0 +1,11 @@
+{
+  "success": true,
+  "data": {
+    "province": "DI Yogyakarta",
+    "city": "Sleman",
+    "district": "Cangkringan",
+    "in_krb": true,
+    "krb_level": 3,
+    "distance_km": 4.2
+  }
+}

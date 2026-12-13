@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "data": [
+    {
+      "gunung_api": {
+        "code": "MER",
+        "nama": "Merapi",
+        "status": 2,
+        "koordinat": { "latitude": -7.54, "longitude": 110.446 },
+        "elevation": 2968.0
+      },
+      "laporan_terakhir": {
+        "noticenumber": "202612131200",
+        "tanggal": "2026-12-13",
+        "rekomendasi": "Aktivitas vulkanik masih didominasi guguran lava."
+      }
+    }
+  ]
+}
