@@ -9,7 +9,7 @@ dan Supabase `phandu-db`) sesuai `PRD.md` v2.0 dan spesifikasi backend v2.1.
 
 | Komponen | Lokasi | Peran |
 |---|---|---|
-| **Express.js Core API (`phandu-api`)** | `apps/api` | Auth (7 field, AES-256-GCM NIK, bcrypt, JWT 30 hari), `/homescreen`, `/locations/heartbeat`, `/evacuation/*`, `/stats/safe-count`, `/volunteer/rescue-feed`, `/demo/trigger-disaster`. |
+| **Express.js Core API (`phandu-api`)** | `apps/api` | Auth (7 field, AES-256-GCM NIK, bcrypt, JWT 30 hari), `/homescreen`, `/locations/heartbeat`, `/evacuation/*`, `/stats/safe-count`, `/volunteer/rescue-feed`, `/demo/trigger-disaster`, `/demo/reset`. |
 | **Cloudflare Worker (`phandu-worker`)** | `apps/worker` | Cron `* * * * *`: login MAGMA maks 1x/jam (token dipakai ulang sampai mendekati `expired_at`, bukan re-login tiap jam), polling MAGMA terpusat (1.440 req/hari < 5.000/hari), pemetaan 8 Stage, TTS + fallback deterministik, dan sweep Dead-Man's Switch via RPC `process_expired_evacuations()`. |
 | **Supabase (`phandu-db`)** | Managed PostgreSQL + PostGIS | Penyimpanan `users`, `user_locations`, `disaster_events`, `evacuation_sessions`, `mitigation_guides`, `evacuation_shelters`, `api_sync_logs`, plus RPC atomik `check_user_hazard_zones()` & `process_expired_evacuations()`. |
 
@@ -73,3 +73,4 @@ SELECT * FROM check_user_hazard_zones(:lng, :lat);
 - **Dead-Man's Switch Sweep di `apps/worker`:**
   - Berjalan tiap menit di blok `try/catch` terpisah dari sync MAGMA.
   - Memanggil RPC `process_expired_evacuations()` (`FOR UPDATE SKIP LOCKED`) untuk mengubah sesi `PENDING` yang melewati `grace_expires_at` menjadi **`UNCONFIRMED_NEED_RESCUE`** (`volunteer_dispatched = true`).
+- **Mode Demo F9:** Event `is_demo=true` ber-ID `DEMO-*` memakai timer `15s` + grace `10s`. `POST /api/v1/demo/trigger-disaster` membuat/mengulang sesi demo pengguna; `POST /api/v1/demo/reset` menghapus event & sesi demo. Heartbeat memakai `findLatestSessionForEvent()` agar sesi demo yang sudah `SAFE_*` tidak dibuka ulang.

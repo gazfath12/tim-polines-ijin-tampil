@@ -17,6 +17,7 @@ function row(overrides: Partial<HazardRow> = {}): HazardRow {
     regency_name: "Sleman",
     province_name: "DI Yogyakarta",
     tsunami_potential: false,
+    is_demo: false,
     ...overrides,
   };
 }
@@ -88,6 +89,23 @@ describe("assessHazard", () => {
     expect(result.scenario).toBeNull();
   });
 
+  it("makes a demo tsunami mandatory inside its radius", () => {
+    const result = assessHazard(
+      row({
+        category: "EARTHQUAKE",
+        stage_code: "STAGE_2",
+        tsunami_potential: true,
+        hazard_radius_km: 150,
+        in_radius: true,
+        distance_meters: 80_000,
+        is_demo: true,
+      }),
+    );
+    expect(result.action).toBe("MANDATORY_EVACUATION");
+    expect(result.scenario).toBe("TSUNAMI");
+    expect(result.isDemo).toBe(true);
+  });
+
   it("returns info for a tsunami event beyond the advisory radius", () => {
     const result = assessHazard(
       row({
@@ -128,6 +146,21 @@ describe("selectPrimaryMandatory", () => {
     );
 
     expect(selectPrimaryMandatory([siaga, tsunami, awas])?.eventId).toBe("awas");
+  });
+
+  it("prefers the demo hazard when stages tie", () => {
+    const real = assessHazard(
+      row({ disaster_event_id: "real", stage_code: "STAGE_8" }),
+    );
+    const demo = assessHazard(
+      row({
+        disaster_event_id: "demo",
+        stage_code: "STAGE_8",
+        is_demo: true,
+      }),
+    );
+
+    expect(selectPrimaryMandatory([real, demo])?.eventId).toBe("demo");
   });
 
   it("returns null when nothing is mandatory", () => {

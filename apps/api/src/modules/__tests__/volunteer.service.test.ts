@@ -49,6 +49,7 @@ function event(): EvacuationEventRow {
     regency_name: "Sleman",
     official_published_at: "2026-12-13T09:00:00.000Z",
     synced_at: "2026-12-13T09:59:00.000Z",
+    is_demo: false,
   };
 }
 
@@ -152,6 +153,7 @@ describe("VolunteerService.rescueFeed", () => {
       age: 10,
       vulnerable: true,
       disasterTitle: "Gunung Merapi",
+      isDemo: false,
       lastKnownLocation: { latitude: -7.55, longitude: 110.45 },
     });
     expect(result.items[1]).toMatchObject({

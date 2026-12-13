@@ -25,6 +25,7 @@ const EVENT_COLUMNS = [
   "simplified_tts_script",
   "official_published_at",
   "synced_at",
+  "is_demo",
 ].join(", ");
 
 const SHELTER_COLUMNS = [

@@ -1,5 +1,7 @@
 import { ageYearsFromBirthDate } from "../utils/age.js";
 import {
+  DEMO_GRACE_PERIOD_SECONDS,
+  DEMO_TIMER_SECONDS,
   evacuationTimerSeconds,
   graceExpiresAt as addGracePeriod,
 } from "../utils/evacuationMath.js";
@@ -9,10 +11,16 @@ import { assessHazard, selectPrimaryMandatory } from "./geofence.service.js";
 import type { HeartbeatInput } from "./locations.schema.js";
 import type {
   ActiveEvacuation,
+  ActiveSessionRef,
   EvacuationState,
   HeartbeatResult,
   LocationsRepository,
+  SessionSafetyStatus,
 } from "./locations.types.js";
+
+function isResolvedSession(status: SessionSafetyStatus): boolean {
+  return status === "SAFE_EVACUATED" || status === "SAFE_AT_SHELTER";
+}
 
 export class LocationsService {
   constructor(
@@ -62,64 +70,99 @@ export class LocationsService {
       primary.scenario !== null &&
       primary.hazardRadiusKm !== null
     ) {
-      const existing = await this.repository.findActiveSession(
-        userId,
-        primary.eventId,
-        now,
-      );
+      const session: ActiveSessionRef | null = primary.isDemo
+        ? await this.repository.findLatestSessionForEvent(
+            userId,
+            primary.eventId,
+          )
+        : await this.repository.findActiveSession(
+            userId,
+            primary.eventId,
+            now,
+          );
+      const resolvedDemo =
+        primary.isDemo &&
+        session !== null &&
+        isResolvedSession(session.safety_status);
 
-      let sessionId: string;
-      let assignedTimerSeconds: number;
-      let timerExpiresAt: Date;
-      let sessionGraceExpiresAt: Date;
+      if (!resolvedDemo) {
+        let sessionId: string;
+        let assignedTimerSeconds: number;
+        let timerExpiresAt: Date;
+        let sessionGraceExpiresAt: Date;
 
-      if (existing) {
-        sessionId = existing.id;
-        assignedTimerSeconds = existing.assigned_timer_seconds;
-        timerExpiresAt = new Date(existing.timer_expires_at);
-        sessionGraceExpiresAt = new Date(existing.grace_expires_at);
-        await this.repository.touchSession(sessionId, { latitude, longitude });
-      } else {
-        assignedTimerSeconds = evacuationTimerSeconds({
-          ageYears,
-          hazardRadiusKm: primary.hazardRadiusKm,
-          distanceKm: (primary.distanceMeters ?? 0) / 1000,
-          scenario: primary.scenario,
-        });
-        timerExpiresAt = new Date(
-          now.getTime() + assignedTimerSeconds * 1000,
-        );
-        sessionGraceExpiresAt = addGracePeriod(timerExpiresAt);
+        if (session) {
+          sessionId = session.id;
+          assignedTimerSeconds = session.assigned_timer_seconds;
+          timerExpiresAt = new Date(session.timer_expires_at);
+          sessionGraceExpiresAt = new Date(session.grace_expires_at);
+          await this.repository.touchSession(sessionId, {
+            latitude,
+            longitude,
+          });
+        } else if (primary.isDemo) {
+          assignedTimerSeconds = DEMO_TIMER_SECONDS;
+          timerExpiresAt = new Date(
+            now.getTime() + DEMO_TIMER_SECONDS * 1000,
+          );
+          sessionGraceExpiresAt = new Date(
+            timerExpiresAt.getTime() + DEMO_GRACE_PERIOD_SECONDS * 1000,
+          );
 
-        const created = await this.repository.createSession({
-          userId,
+          const created = await this.repository.createSession({
+            userId,
+            disasterEventId: primary.eventId,
+            assignedTimerSeconds,
+            timerExpiresAt,
+            graceExpiresAt: sessionGraceExpiresAt,
+            latitude,
+            longitude,
+            regencySnapshot: primary.regencyName,
+          });
+          sessionId = created.id;
+        } else {
+          assignedTimerSeconds = evacuationTimerSeconds({
+            ageYears,
+            hazardRadiusKm: primary.hazardRadiusKm,
+            distanceKm: (primary.distanceMeters ?? 0) / 1000,
+            scenario: primary.scenario,
+          });
+          timerExpiresAt = new Date(
+            now.getTime() + assignedTimerSeconds * 1000,
+          );
+          sessionGraceExpiresAt = addGracePeriod(timerExpiresAt);
+
+          const created = await this.repository.createSession({
+            userId,
+            disasterEventId: primary.eventId,
+            assignedTimerSeconds,
+            timerExpiresAt,
+            graceExpiresAt: sessionGraceExpiresAt,
+            latitude,
+            longitude,
+            regencySnapshot: primary.regencyName,
+          });
+          sessionId = created.id;
+        }
+
+        const active: ActiveEvacuation = {
+          active: true,
+          sessionId,
           disasterEventId: primary.eventId,
+          title: primary.title,
+          stageCode: primary.stageCode,
+          phase: now >= timerExpiresAt ? "PHASE_2_GRACE" : "PHASE_1_EVAC",
+          scenario: primary.scenario,
           assignedTimerSeconds,
-          timerExpiresAt,
-          graceExpiresAt: sessionGraceExpiresAt,
-          latitude,
-          longitude,
-          regencySnapshot: primary.regencyName,
-        });
-        sessionId = created.id;
+          timerExpiresAt: timerExpiresAt.toISOString(),
+          graceExpiresAt: sessionGraceExpiresAt.toISOString(),
+          distanceMeters: primary.distanceMeters,
+          hazardRadiusKm: primary.hazardRadiusKm,
+          regencyName: primary.regencyName,
+          isDemo: primary.isDemo,
+        };
+        evacuation = active;
       }
-
-      const active: ActiveEvacuation = {
-        active: true,
-        sessionId,
-        disasterEventId: primary.eventId,
-        title: primary.title,
-        stageCode: primary.stageCode,
-        phase: now >= timerExpiresAt ? "PHASE_2_GRACE" : "PHASE_1_EVAC",
-        scenario: primary.scenario,
-        assignedTimerSeconds,
-        timerExpiresAt: timerExpiresAt.toISOString(),
-        graceExpiresAt: sessionGraceExpiresAt.toISOString(),
-        distanceMeters: primary.distanceMeters,
-        hazardRadiusKm: primary.hazardRadiusKm,
-        regencyName: primary.regencyName,
-      };
-      evacuation = active;
     }
 
     return {

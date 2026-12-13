@@ -110,6 +110,7 @@ export class VolunteerService {
         disasterTitle: event?.title ?? null,
         disasterCategory: event?.category ?? null,
         stageCode: event?.stage_code ?? null,
+        isDemo: event?.is_demo ?? false,
         timerExpiresAt: new Date(session.timer_expires_at).toISOString(),
         graceExpiresAt: new Date(session.grace_expires_at).toISOString(),
         confirmedSafeAt: session.confirmed_safe_at

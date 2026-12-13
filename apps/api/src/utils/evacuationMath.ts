@@ -18,6 +18,8 @@ export interface EvacuationTimerInput {
 
 export const MIN_TIMER_SECONDS = 600;
 export const GRACE_PERIOD_SECONDS = 300;
+export const DEMO_TIMER_SECONDS = 15;
+export const DEMO_GRACE_PERIOD_SECONDS = 10;
 
 /** Per PRD §3.6: 0.75 m/s for vulnerable groups, 1.00 m/s for adults. */
 export const VULNERABLE_SPEED_MPS = 0.75;

@@ -44,6 +44,7 @@ const EVENT_COLUMNS = [
   "regency_name",
   "official_published_at",
   "synced_at",
+  "is_demo",
 ].join(", ");
 
 const USER_CONTACT_COLUMNS = ["id", "full_name", "emergency_contact_phone"].join(

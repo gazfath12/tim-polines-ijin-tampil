@@ -48,6 +48,7 @@ function toHomescreenItem(row: DisasterEventRow): HomescreenDisasterItem {
     hazard_radius_km: toNumber(row.hazard_radius_km),
     coordinates: coordinatesOf(row),
     simplified_tts_script: row.simplified_tts_script,
+    is_demo: row.is_demo,
   };
 }
 
@@ -165,6 +166,7 @@ export class DisastersService {
       tts_script: script,
       official_published_at: event.official_published_at,
       synced_at: event.synced_at,
+      is_demo: event.is_demo,
     };
   }
 }

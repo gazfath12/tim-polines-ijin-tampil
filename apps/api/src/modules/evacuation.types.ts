@@ -43,6 +43,7 @@ export interface EvacuationEventRow {
   regency_name: string | null;
   official_published_at: string | null;
   synced_at: string;
+  is_demo: boolean;
 }
 
 export interface EvacuationUserContact {
@@ -88,6 +89,7 @@ export interface ActiveEvacuationDetail {
   stepsSource: string | null;
   officialPublishedAt: string | null;
   syncedAt: string | null;
+  isDemo: boolean;
 }
 
 export interface InactiveEvacuation {
@@ -130,6 +132,7 @@ export interface ConfirmSafeResponse {
   message: string;
   whatsappUrl: string;
   smsUrl: string;
+  isDemo: boolean;
 }
 
 export interface RescueFeedItem {
@@ -148,6 +151,7 @@ export interface RescueFeedItem {
   disasterTitle: string | null;
   disasterCategory: DisasterCategory | null;
   stageCode: StageCode | null;
+  isDemo: boolean;
   timerExpiresAt: string;
   graceExpiresAt: string;
   confirmedSafeAt: string | null;

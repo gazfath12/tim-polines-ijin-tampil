@@ -30,6 +30,7 @@ export interface HazardRow {
   regency_name: string | null;
   province_name: string | null;
   tsunami_potential: boolean;
+  is_demo: boolean;
 }
 
 export interface HazardAssessment {
@@ -43,6 +44,7 @@ export interface HazardAssessment {
   regencyName: string | null;
   provinceName: string | null;
   tsunamiPotential: boolean;
+  isDemo: boolean;
   action: HazardAction;
   scenario: EvacuationScenario | null;
 }
@@ -61,6 +63,7 @@ export interface ActiveEvacuation {
   distanceMeters: number | null;
   hazardRadiusKm: number;
   regencyName: string | null;
+  isDemo: boolean;
 }
 
 export interface InactiveEvacuation {
@@ -97,7 +100,21 @@ export interface SessionRef {
   id: string;
 }
 
+export type SessionSafetyStatus =
+  | "PENDING"
+  | "SAFE_EVACUATED"
+  | "SAFE_AT_SHELTER"
+  | "UNCONFIRMED_NEED_RESCUE";
+
+export type SessionPhase =
+  | "PHASE_1_EVAC"
+  | "PHASE_2_GRACE"
+  | "RESOLVED"
+  | "DISPATCHED";
+
 export interface ActiveSessionRef extends SessionRef {
+  phase: SessionPhase;
+  safety_status: SessionSafetyStatus;
   assigned_timer_seconds: number;
   timer_expires_at: string;
   grace_expires_at: string;
@@ -119,6 +136,10 @@ export interface LocationsRepository {
     userId: string,
     disasterEventId: string,
     now: Date,
+  ): Promise<ActiveSessionRef | null>;
+  findLatestSessionForEvent(
+    userId: string,
+    disasterEventId: string,
   ): Promise<ActiveSessionRef | null>;
   touchSession(sessionId: string, input: SessionLocationInput): Promise<void>;
   createSession(input: NewSessionInput): Promise<SessionRef>;

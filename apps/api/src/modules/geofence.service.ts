@@ -11,6 +11,7 @@ export const ERUPTION_NEAR_RADIUS_METERS = 7_000;
 const MANDATORY_SEVERITY: Partial<Record<StageCode, number>> = {
   STAGE_8: 3,
   STAGE_6: 1,
+  STAGE_2: 2,
 };
 
 export function scenarioForStage(
@@ -29,6 +30,17 @@ export function scenarioForStage(
   return null;
 }
 
+export function scenarioForEvent(
+  stageCode: StageCode,
+  distanceMeters: number | null,
+  isDemo: boolean,
+): EvacuationScenario | null {
+  if (isDemo && stageCode === "STAGE_2") {
+    return "TSUNAMI";
+  }
+  return scenarioForStage(stageCode, distanceMeters);
+}
+
 export function assessHazard(row: HazardRow): HazardAssessment {
   const base = {
     eventId: row.disaster_event_id,
@@ -41,7 +53,18 @@ export function assessHazard(row: HazardRow): HazardAssessment {
     regencyName: row.regency_name,
     provinceName: row.province_name,
     tsunamiPotential: row.tsunami_potential,
+    isDemo: row.is_demo,
   };
+
+  if (row.is_demo && row.stage_code === "STAGE_2") {
+    return {
+      ...base,
+      action: row.in_radius
+        ? "MANDATORY_EVACUATION"
+        : "CRITICAL_TSUNAMI_ADVISORY",
+      scenario: row.in_radius ? "TSUNAMI" : null,
+    };
+  }
 
   if (row.tsunami_potential || row.stage_code === "STAGE_2") {
     const inAdvisoryZone =
@@ -88,7 +111,10 @@ export function selectPrimaryMandatory(
       continue;
     }
     const severity = MANDATORY_SEVERITY[hazard.stageCode] ?? 0;
-    if (severity > bestSeverity) {
+    if (
+      severity > bestSeverity ||
+      (severity === bestSeverity && hazard.isDemo && primary?.isDemo !== true)
+    ) {
       primary = hazard;
       bestSeverity = severity;
     }

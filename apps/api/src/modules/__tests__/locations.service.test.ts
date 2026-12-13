@@ -15,6 +15,7 @@ import type {
 class FakeLocationsRepository implements LocationsRepository {
   user: UserBirthDate | null = { id: "user-1", birth_date: "1990-01-01" };
   existing: ActiveSessionRef | null = null;
+  latest: ActiveSessionRef | null = null;
   locations: LocationInput[] = [];
   created: NewSessionInput[] = [];
   touched: Array<{ sessionId: string; input: SessionLocationInput }> = [];
@@ -29,6 +30,10 @@ class FakeLocationsRepository implements LocationsRepository {
 
   async findActiveSession(): Promise<ActiveSessionRef | null> {
     return this.existing;
+  }
+
+  async findLatestSessionForEvent(): Promise<ActiveSessionRef | null> {
+    return this.latest;
   }
 
   async touchSession(
@@ -68,6 +73,7 @@ function hazard(overrides: Partial<HazardRow> = {}): HazardRow {
     regency_name: "Sleman",
     province_name: "DI Yogyakarta",
     tsunami_potential: false,
+    is_demo: false,
     ...overrides,
   };
 }
@@ -151,6 +157,8 @@ describe("LocationsService.heartbeat", () => {
     const { repository, geofence, service } = build();
     repository.existing = {
       id: "session-existing",
+      phase: "PHASE_1_EVAC",
+      safety_status: "PENDING",
       assigned_timer_seconds: 900,
       timer_expires_at: "2026-12-13T00:15:00.000Z",
       grace_expires_at: "2026-12-13T00:20:00.000Z",
@@ -175,6 +183,8 @@ describe("LocationsService.heartbeat", () => {
     const { repository, geofence, service } = build();
     repository.existing = {
       id: "session-grace",
+      phase: "PHASE_2_GRACE",
+      safety_status: "PENDING",
       assigned_timer_seconds: 900,
       timer_expires_at: "2026-12-12T23:59:00.000Z",
       grace_expires_at: "2026-12-13T00:04:00.000Z",
@@ -223,6 +233,65 @@ describe("LocationsService.heartbeat", () => {
     const result = await service.heartbeat("user-1", HEARTBEAT);
 
     expect(result.hazards[0]?.action).toBe("CRITICAL_TSUNAMI_ADVISORY");
+    expect(result.evacuation.active).toBe(false);
+    expect(repository.created).toHaveLength(0);
+  });
+
+  it("uses the accelerated 15s + 10s timer for a demo hazard", async () => {
+    const { repository, geofence, service } = build();
+    geofence.rows = [hazard({ is_demo: true })];
+
+    const result = await service.heartbeat("user-1", HEARTBEAT);
+
+    expect(result.evacuation).toMatchObject({
+      active: true,
+      isDemo: true,
+      assignedTimerSeconds: 15,
+      timerExpiresAt: "2026-12-13T00:00:15.000Z",
+      graceExpiresAt: "2026-12-13T00:00:25.000Z",
+    });
+    expect(repository.created).toHaveLength(1);
+  });
+
+  it("treats a demo tsunami as mandatory with the accelerated timer", async () => {
+    const { geofence, service } = build();
+    geofence.rows = [
+      hazard({
+        disaster_event_id: "demo-tsunami",
+        category: "EARTHQUAKE",
+        stage_code: "STAGE_2",
+        tsunami_potential: true,
+        hazard_radius_km: 150,
+        distance_meters: 80_000,
+        is_demo: true,
+      }),
+    ];
+
+    const result = await service.heartbeat("user-1", HEARTBEAT);
+
+    expect(result.evacuation).toMatchObject({
+      active: true,
+      isDemo: true,
+      stageCode: "STAGE_2",
+      scenario: "TSUNAMI",
+      assignedTimerSeconds: 15,
+    });
+  });
+
+  it("does not reopen a demo session after it was confirmed safe", async () => {
+    const { repository, geofence, service } = build();
+    repository.latest = {
+      id: "session-demo-safe",
+      phase: "RESOLVED",
+      safety_status: "SAFE_AT_SHELTER",
+      assigned_timer_seconds: 15,
+      timer_expires_at: "2026-12-12T23:59:00.000Z",
+      grace_expires_at: "2026-12-13T00:00:00.000Z",
+    };
+    geofence.rows = [hazard({ is_demo: true })];
+
+    const result = await service.heartbeat("user-1", HEARTBEAT);
+
     expect(result.evacuation.active).toBe(false);
     expect(repository.created).toHaveLength(0);
   });

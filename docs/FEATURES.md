@@ -98,9 +98,10 @@ Status awal fitur implementasi: `TODO` (ubah ke `DONE` setelah acceptance criter
 ### F9 — Mode Simulasi Demo (`[SIMULASI DEMO]`)
 - **Rujukan:** `PRD.md` §8, §9.
 - **Acceptance:**
-  - Tombol pemicu khusus juri/penguji untuk mensimulasikan perubahan status Gunung Merapi ke Level IV (`STAGE_8` Awas) atau Gempa Tsunami (`STAGE_2`) beserta percepatan timer (misal `15 detik` Fase 1 + `10 detik` Grace Period).
-  - Terisolasi dari data produksi MAGMA dan selalu menampilkan badge/penanda visual **`[SIMULASI DEMO]`** yang jelas.
-- **Test:** trigger simulasi tidak menimpa record resmi MAGMA, badge `[SIMULASI DEMO]` tampil di Homescreen/Popup/Map.
+  - Tombol pemicu khusus juri/penguji untuk mensimulasikan perubahan status Gunung Merapi ke Level IV (`STAGE_8` Awas) atau Gempa Tsunami (`STAGE_2`) beserta percepatan timer (`15 detik` Fase 1 + `10 detik` Grace Period).
+  - `POST /api/v1/demo/trigger-disaster` membuat event demo ber-ID `DEMO-*` dengan `is_demo=true` dan sesi evakuasi pengguna secara langsung; `POST /api/v1/demo/reset` membersihkan event & sesi demo.
+  - Terisolasi dari data produksi MAGMA (worker hanya menulis ID resmi) dan selalu menampilkan badge/penanda visual **`[SIMULASI DEMO]`**; payload menyertakan `is_demo`/`isDemo` di Homescreen, Peta, TTS, Heartbeat, Popup, dan Rescue Feed.
+- **Test:** trigger simulasi tidak menimpa record resmi MAGMA, timer demo `15s`/`10s`, heartbeat tidak membuka ulang sesi demo yang sudah aman, badge `[SIMULASI DEMO]` tampil di Homescreen/Popup/Map.
 
 ---
 

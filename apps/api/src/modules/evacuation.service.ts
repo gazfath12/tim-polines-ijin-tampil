@@ -2,7 +2,7 @@ import { formatWibDateTime, openStreetMapUrl } from "../utils/datetime.js";
 import { AppError } from "../utils/errors.js";
 import { haversineKm } from "../utils/geo.js";
 import { normalizePhone } from "../utils/phone.js";
-import { scenarioForStage } from "./geofence.service.js";
+import { scenarioForEvent } from "./geofence.service.js";
 import type { ConfirmSafeInput } from "./evacuation.schema.js";
 import type {
   ActiveEvacuationDetail,
@@ -130,7 +130,7 @@ function toActiveDetail(
     phase: phaseFor(session, now),
     safetyStatus: session.safety_status,
     scenario: event
-      ? scenarioForStage(event.stage_code, distance)
+      ? scenarioForEvent(event.stage_code, distance, event.is_demo)
       : null,
     assignedTimerSeconds: session.assigned_timer_seconds,
     timerExpiresAt: new Date(session.timer_expires_at).toISOString(),
@@ -144,6 +144,7 @@ function toActiveDetail(
     stepsSource: guide?.source ?? null,
     officialPublishedAt: isoOrNull(event?.official_published_at ?? null),
     syncedAt: isoOrNull(event?.synced_at ?? null),
+    isDemo: event?.is_demo ?? false,
   };
 }
 
@@ -205,6 +206,7 @@ function buildConfirmResponse(
     message,
     whatsappUrl: `https://wa.me/${phoneDigits}?text=${encodedMessage}`,
     smsUrl: `sms:${phoneDigits}?body=${encodedMessage}`,
+    isDemo: event?.is_demo ?? false,
   };
 }
 

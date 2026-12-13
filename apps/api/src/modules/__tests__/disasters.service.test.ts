@@ -26,6 +26,7 @@ function volcanoRow(overrides: Partial<DisasterEventRow> = {}): DisasterEventRow
     simplified_tts_script: "Gunung Merapi berstatus Waspada.",
     official_published_at: "2026-12-13T00:00:00.000Z",
     synced_at: "2026-12-13T09:59:00.000Z",
+    is_demo: false,
     ...overrides,
   };
 }
@@ -49,6 +50,7 @@ function earthquakeRow(
     simplified_tts_script: "Gempa magnitudo 5 koma 2.",
     official_published_at: "2026-12-13T09:00:00.000Z",
     synced_at: "2026-12-13T09:30:00.000Z",
+    is_demo: false,
     ...overrides,
   };
 }
@@ -97,12 +99,38 @@ describe("DisastersService.homescreen", () => {
       stage_code: "STAGE_4",
       hazard_radius_km: 3,
       coordinates: { latitude: -7.5407, longitude: 110.4457 },
+      is_demo: false,
     });
     expect(result.volcanoes[0]!.status_label).toContain("Waspada");
     expect(result.earthquakes[0]!.coordinates).toEqual({
       latitude: -8.03,
       longitude: 110.61,
     });
+  });
+
+  it("exposes the demo flag on homescreen, map, and TTS payloads", async () => {
+    const demo = volcanoRow({
+      id: "44444444-4444-4444-8444-444444444444",
+      title: "[SIMULASI DEMO] Gunung Merapi AWAS (Level IV)",
+      stage_code: "STAGE_8",
+      is_demo: true,
+    });
+    const service = new DisastersService(
+      repository({
+        listHomeVolcanoes: async () => [demo],
+        listMapVolcanoes: async () => [demo],
+        findEventById: async () => demo,
+      }),
+      () => NOW,
+    );
+
+    const homescreen = await service.homescreen();
+    const map = await service.satelliteLayers({});
+    const tts = await service.tts(demo.id);
+
+    expect(homescreen.volcanoes[0]?.is_demo).toBe(true);
+    expect(map.events[0]?.is_demo).toBe(true);
+    expect(tts.is_demo).toBe(true);
   });
 
   it("keeps missing coordinates as null instead of inventing a point", async () => {

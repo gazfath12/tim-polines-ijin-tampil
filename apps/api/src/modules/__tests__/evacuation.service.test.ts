@@ -50,6 +50,7 @@ function event(overrides: Partial<EvacuationEventRow> = {}): EvacuationEventRow 
     regency_name: "Sleman",
     official_published_at: "2026-12-13T09:00:00.000Z",
     synced_at: "2026-12-13T09:59:00.000Z",
+    is_demo: false,
     ...overrides,
   };
 }
@@ -166,6 +167,7 @@ describe("EvacuationService.active", () => {
       hazardRadiusKm: 15,
       stepsSource: "PVMBG/BNPB",
       steps: ["Segera evakuasi.", "Ikuti jalur resmi."],
+      isDemo: false,
     });
     if (result.active) {
       expect(result.distanceMeters).toBeGreaterThan(1_000);
@@ -186,6 +188,24 @@ describe("EvacuationService.active", () => {
       phase: "PHASE_2_GRACE",
       remainingSeconds: 0,
       graceRemainingSeconds: 240,
+    });
+  });
+
+  it("uses the tsunami scenario for a demo STAGE_2 event", async () => {
+    const { repository, service } = build();
+    repository.eventRow = event({
+      stage_code: "STAGE_2",
+      hazard_radius_km: 150,
+      is_demo: true,
+    });
+
+    const result = await service.active(USER_ID);
+
+    expect(result).toMatchObject({
+      active: true,
+      stageCode: "STAGE_2",
+      scenario: "TSUNAMI",
+      isDemo: true,
     });
   });
 
@@ -225,6 +245,7 @@ describe("EvacuationService.confirmSafe", () => {
     });
 
     expect(result.safetyStatus).toBe("SAFE_AT_SHELTER");
+    expect(result.isDemo).toBe(false);
     expect(repository.resolvedInputs[0]).toMatchObject({
       sessionId: SESSION_ID,
       userId: USER_ID,

@@ -18,6 +18,7 @@ export interface DisasterEventRow {
   simplified_tts_script: string | null;
   official_published_at: string | null;
   synced_at: string;
+  is_demo: boolean;
 }
 
 export interface ShelterRow {
@@ -44,6 +45,7 @@ export interface HomescreenDisasterItem {
   hazard_radius_km: number | null;
   coordinates: DisasterCoordinates | null;
   simplified_tts_script: string | null;
+  is_demo: boolean;
 }
 
 export interface HomescreenResponse {
@@ -87,6 +89,7 @@ export interface TtsResponse {
   tts_script: string;
   official_published_at: string | null;
   synced_at: string;
+  is_demo: boolean;
 }
 
 export interface SatelliteLayersQuery {

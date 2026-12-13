@@ -49,7 +49,7 @@ export const supabaseLocationsRepository: LocationsRepository = {
     const { data, error } = await supabase
       .from(SESSIONS_TABLE)
       .select(
-        "id, assigned_timer_seconds, timer_expires_at, grace_expires_at",
+        "id, phase, safety_status, assigned_timer_seconds, timer_expires_at, grace_expires_at",
       )
       .eq("user_id", userId)
       .eq("disaster_event_id", disasterEventId)
@@ -61,6 +61,29 @@ export const supabaseLocationsRepository: LocationsRepository = {
 
     if (error) {
       throw new Error(`evacuation_sessions lookup failed: ${error.message}`);
+    }
+    return (data as ActiveSessionRef | null) ?? null;
+  },
+
+  async findLatestSessionForEvent(
+    userId: string,
+    disasterEventId: string,
+  ): Promise<ActiveSessionRef | null> {
+    const { data, error } = await supabase
+      .from(SESSIONS_TABLE)
+      .select(
+        "id, phase, safety_status, assigned_timer_seconds, timer_expires_at, grace_expires_at",
+      )
+      .eq("user_id", userId)
+      .eq("disaster_event_id", disasterEventId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(
+        `evacuation_sessions latest lookup failed: ${error.message}`,
+      );
     }
     return (data as ActiveSessionRef | null) ?? null;
   },
